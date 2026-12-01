@@ -5,6 +5,9 @@
 -- v1.3: competitors + bio/website/picture/sync state, competitor_daily_stats + follows_count,
 --       competitor_posts + views/media_url/thumbnail_url, likes NULL = hidden,
 --       unique (competitor_id, ig_media_id) (2026-11-14_competitors.sql)
+-- v1.4: inbox & automations — bot_rules config/status/stats, conversations bot_paused/source_*,
+--       messages type/payload/rule_id, bot_runs steps, contacts email, + ai_settings, + webhook_events,
+--       ai_usage per account/conversation (2026-12-01_inbox_bots.sql)
 -- utf8mb4 for Armenian text and emoji in DMs/captions
 
 SET NAMES utf8mb4;
@@ -143,11 +146,47 @@ CREATE TABLE contacts (
   ig_scoped_id  VARCHAR(64) NOT NULL,       -- Instagram-scoped user id
   username      VARCHAR(64),
   name          VARCHAR(120),
+  email         VARCHAR(255),               -- asked by an automation (email step)
+  profile_pic_url TEXT,
+  followers_count INT UNSIGNED,
   type          ENUM('person','brand') NOT NULL DEFAULT 'person',
   notes         TEXT,
   created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (ig_account_id) REFERENCES ig_accounts(id) ON DELETE CASCADE,
   UNIQUE KEY uq_contact (ig_account_id, ig_scoped_id)
+) ENGINE=InnoDB;
+
+-- Automations (ManyChat-like). Steps live in `config` JSON (validated in the app):
+-- {"comment_reply":{enabled,variants[]}, "opening_dm":{enabled,text,button}, "follow_gate":{enabled,text,button},
+--  "email":{enabled,question,invalid}, "final_dm":{text,url,button}}
+-- Legacy columns scope/action_type/response_text/runs_count are unused; is_active mirrors status='active'.
+CREATE TABLE bot_rules (
+  id            BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  ig_account_id BIGINT UNSIGNED NOT NULL,
+  name          VARCHAR(120) NOT NULL,
+  trigger_type  ENUM('comment','story_reply','dm_keyword','ai_fallback') NOT NULL,
+  media_mode    ENUM('specific','any','next') NULL,   -- comment / story_reply only
+  media_id      BIGINT UNSIGNED NULL,                 -- 'specific'; filled automatically for 'next'
+  match_mode    ENUM('keywords','any') NOT NULL DEFAULT 'keywords',
+  keywords      JSON,                       -- ["գին","price"]
+  scope         ENUM('all','reels','posts','stories','dm') NOT NULL DEFAULT 'all',
+  action_type   ENUM('send_dm','reply','send_link','handoff') NULL,
+  response_text TEXT,
+  config        JSON,
+  status        ENUM('draft','active','paused') NOT NULL DEFAULT 'draft',
+  activated_at  DATETIME NULL,              -- 'next' mode: first post after this moment
+  is_active     BOOLEAN NOT NULL DEFAULT TRUE,
+  runs_count    INT UNSIGNED NOT NULL DEFAULT 0,
+  stats_triggered INT UNSIGNED NOT NULL DEFAULT 0,
+  stats_dm_sent   INT UNSIGNED NOT NULL DEFAULT 0,
+  stats_clicks    INT UNSIGNED NOT NULL DEFAULT 0,
+  stats_links     INT UNSIGNED NOT NULL DEFAULT 0,
+  created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (ig_account_id) REFERENCES ig_accounts(id) ON DELETE CASCADE,
+  CONSTRAINT fk_rules_media FOREIGN KEY (media_id) REFERENCES posts(id) ON DELETE SET NULL,
+  INDEX idx_rules_lookup (ig_account_id, status, trigger_type),
+  INDEX idx_rules_media (media_id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE conversations (
@@ -158,11 +197,18 @@ CREATE TABLE conversations (
   category          ENUM('collab','question','feedback','other') NOT NULL DEFAULT 'other',
   status            ENUM('open','waiting','closed') NOT NULL DEFAULT 'open',
   is_important      BOOLEAN NOT NULL DEFAULT FALSE,
+  bot_paused        BOOLEAN NOT NULL DEFAULT FALSE,   -- «Բոտ» toggle: no automations, no AI
+  source_rule_id    BIGINT UNSIGNED NULL,             -- started by this automation
+  source_media_id   BIGINT UNSIGNED NULL,
+  source_comment_text VARCHAR(500) NULL,
   unread_count      INT UNSIGNED NOT NULL DEFAULT 0,
   last_message_at   DATETIME,
   window_expires_at DATETIME,               -- 24h messaging window
   FOREIGN KEY (ig_account_id) REFERENCES ig_accounts(id) ON DELETE CASCADE,
   FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE CASCADE,
+  CONSTRAINT fk_conv_rule  FOREIGN KEY (source_rule_id)  REFERENCES bot_rules(id) ON DELETE SET NULL,
+  CONSTRAINT fk_conv_media FOREIGN KEY (source_media_id) REFERENCES posts(id) ON DELETE SET NULL,
+  UNIQUE KEY uq_conv_contact (ig_account_id, contact_id),
   INDEX idx_conv_list (ig_account_id, status, last_message_at)
 ) ENGINE=InnoDB;
 
@@ -172,37 +218,64 @@ CREATE TABLE messages (
   ig_message_id   VARCHAR(128) UNIQUE,
   direction       ENUM('in','out') NOT NULL,
   sender          ENUM('contact','user','bot','ai') NOT NULL,
+  message_type    ENUM('text','buttons','postback','file','image','story_reply','comment_ref') NOT NULL DEFAULT 'text',
   body            TEXT,
-  attachment_url  VARCHAR(1024),
+  attachment_url  TEXT,
+  payload         JSON,                     -- buttons / postback payload / file {name,size,mime}
+  rule_id         BIGINT UNSIGNED NULL,     -- sent by this automation
   sent_at         DATETIME NOT NULL,
   FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE,
+  CONSTRAINT fk_msg_rule FOREIGN KEY (rule_id) REFERENCES bot_rules(id) ON DELETE SET NULL,
   INDEX idx_msg_conv (conversation_id, sent_at)
-) ENGINE=InnoDB;
-
-CREATE TABLE bot_rules (
-  id            BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  ig_account_id BIGINT UNSIGNED NOT NULL,
-  name          VARCHAR(120) NOT NULL,
-  trigger_type  ENUM('comment_keyword','dm_keyword','story_reply','ai_fallback') NOT NULL,
-  keywords      JSON,                       -- ["գին","price"]
-  scope         ENUM('all','reels','posts','stories','dm') NOT NULL DEFAULT 'all',
-  action_type   ENUM('send_dm','reply','send_link','handoff') NOT NULL,
-  response_text TEXT,
-  is_active     BOOLEAN NOT NULL DEFAULT TRUE,
-  runs_count    INT UNSIGNED NOT NULL DEFAULT 0,
-  created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (ig_account_id) REFERENCES ig_accounts(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 CREATE TABLE bot_runs (
   id              BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   rule_id         BIGINT UNSIGNED NOT NULL,
   conversation_id BIGINT UNSIGNED,
-  status          ENUM('sent','queued','failed','skipped_window') NOT NULL,
+  contact_id      BIGINT UNSIGNED NULL,
+  ig_comment_id   VARCHAR(64) NULL,         -- the same comment is never processed twice
+  step            ENUM('comment_reply','opening_dm','follow_gate','email','final_dm','ai_reply','done') NOT NULL DEFAULT 'opening_dm',
+  status          ENUM('sent','queued','failed','skipped_window','skipped_limit') NOT NULL,
+  error           TEXT NULL,                -- API error (never tokens)
   created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (rule_id) REFERENCES bot_rules(id) ON DELETE CASCADE,
   FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE SET NULL,
+  CONSTRAINT fk_runs_contact FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE CASCADE,
+  UNIQUE KEY uq_runs_comment (rule_id, ig_comment_id),
+  INDEX idx_runs_contact (rule_id, contact_id, created_at),
   INDEX idx_runs_time (rule_id, created_at)   -- also used for the 200/hour limit
+) ENGINE=InnoDB;
+
+-- AI replies settings (one row per Instagram account)
+CREATE TABLE ai_settings (
+  id            BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  ig_account_id BIGINT UNSIGNED NOT NULL UNIQUE,
+  enabled       BOOLEAN NOT NULL DEFAULT FALSE,
+  about         TEXT,
+  prices        TEXT,
+  faq           JSON,                        -- [{"q": "...", "a": "..."}]
+  tone          ENUM('du','duq') NOT NULL DEFAULT 'du',
+  emojis        BOOLEAN NOT NULL DEFAULT TRUE,
+  handoff       JSON,                        -- ["collab","complaint","unsure"]
+  language_mode ENUM('auto','hy') NOT NULL DEFAULT 'auto',
+  updated_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (ig_account_id) REFERENCES ig_accounts(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Instagram webhooks: stored first (dedup by event_key), processed in the background with retries
+CREATE TABLE webhook_events (
+  id           BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  event_key    VARCHAR(191) NOT NULL UNIQUE,
+  payload      JSON NOT NULL,
+  status       ENUM('pending','done','failed') NOT NULL DEFAULT 'pending',
+  attempts     INT UNSIGNED NOT NULL DEFAULT 0,
+  next_try_at  DATETIME NULL,
+  error        TEXT NULL,
+  created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  processed_at DATETIME NULL,
+  INDEX idx_webhook_queue (status, next_try_at)
 ) ENGINE=InnoDB;
 
 -- ========== 4. Finance ==========
@@ -335,7 +408,9 @@ CREATE TABLE ai_insights (
 CREATE TABLE ai_usage (
   id                 BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   user_id            BIGINT UNSIGNED NOT NULL,
-  feature            ENUM('dm_classify','dm_reply','bot_fallback','receipt_scan','assistant','daily_summary') NOT NULL,
+  ig_account_id      BIGINT UNSIGNED NULL,
+  conversation_id    BIGINT UNSIGNED NULL,
+  feature            ENUM('dm_classify','dm_reply','dm_suggest','bot_fallback','bot_test','receipt_scan','assistant','daily_summary') NOT NULL,
   model              VARCHAR(64) NOT NULL,      -- 'claude-haiku-5-5', 'claude-sonnet-5-5'
   input_tokens       INT UNSIGNED NOT NULL DEFAULT 0,
   output_tokens      INT UNSIGNED NOT NULL DEFAULT 0,
@@ -345,6 +420,8 @@ CREATE TABLE ai_usage (
   cost_usd           DECIMAL(12,6) NOT NULL DEFAULT 0,
   created_at         DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_usage_account FOREIGN KEY (ig_account_id) REFERENCES ig_accounts(id) ON DELETE CASCADE,
+  CONSTRAINT fk_usage_conv FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE SET NULL,
   INDEX idx_ai_usage (user_id, created_at)
 ) ENGINE=InnoDB;
 

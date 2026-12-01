@@ -21,6 +21,7 @@ from app.models import (
     Post,
     PostStats,
 )
+from core.config import settings
 
 
 @dataclass(frozen=True)
@@ -37,7 +38,13 @@ class AnalyticsRepository:
     # ---------- account ----------
 
     def get_current_account(self) -> IgAccount | None:
-        """Until auth exists: the newest really connected account, else the demo one (seed.py)."""
+        """Until auth exists: the account named in .env (INSTAGRAM_ACCOUNT_ID), else the newest
+        really connected account, else the demo one (seed.py)."""
+        chosen = settings.instagram_account_id.strip().strip("'\"").strip()
+        if chosen:
+            account = self.db.scalar(select(IgAccount).where(IgAccount.ig_user_id == chosen))
+            if account is not None:
+                return account
         is_demo = IgAccount.ig_user_id.like("demo_%")
         return self.db.scalar(
             select(IgAccount).order_by(case((is_demo, 1), else_=0), IgAccount.id.desc()).limit(1))

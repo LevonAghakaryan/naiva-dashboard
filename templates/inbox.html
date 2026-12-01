@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block title %}Նամակներ ու բոտեր{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ asset('css/inbox.css') }}">
+<link rel="stylesheet" href="{{ asset('css/bots.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="ib" id="ib" data-account="{{ 1 if account else 0 }}">
+  <header class="ib-head">
+    <div class="ib-title">
+      <h1>Նամակներ ու բոտեր</h1>
+      <p class="ib-sub" id="ib-sub">&nbsp;</p>
+    </div>
+    <div class="ib-tabs" role="tablist" aria-label="Բաժին">
+      <button type="button" role="tab" id="tab-btn-inbox" data-tab="inbox" aria-selected="true" aria-controls="tab-inbox">Նամակներ</button>
+      <button type="button" role="tab" id="tab-btn-bots" data-tab="bots" aria-selected="false" aria-controls="tab-bots">Բոտեր</button>
+    </div>
+  </header>
+
+  {% if not account %}
+  <section class="card ib-empty-card">
+    <div class="ib-empty">
+      <span class="ib-empty-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/></svg></span>
+      <p>Միացրու Instagram-ը, որ տեսնես նամակները</p>
+      {% if ig_configured %}<a class="btn btn-primary" href="/auth/instagram/login">Միացնել Instagram-ը</a>
+      {% else %}<button class="btn btn-primary" type="button" disabled title="Instagram-ը կարգավորված չէ (.env)">Միացնել Instagram-ը</button>{% endif %}
+    </div>
+  </section>
+  {% else %}
+
+  <section class="card ib-box" id="tab-inbox" role="tabpanel" aria-labelledby="tab-btn-inbox">
+    <aside class="ib-list" aria-label="Զրույցներ">
+      <div class="ib-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" id="q" placeholder="Որոնել անուն կամ տեքստ…" aria-label="Որոնել անուն կամ տեքստ" autocomplete="off">
+      </div>
+      <div class="ib-filters" id="filters" role="group" aria-label="Ֆիլտրեր">
+        <button type="button" class="chip" data-f="all" aria-pressed="true">Բոլորը</button>
+        <button type="button" class="chip" data-f="unread" aria-pressed="false">Չկարդացած<span id="f-unread"></span></button>
+        <button type="button" class="chip" data-f="collab" aria-pressed="false">Համագործակցություն</button>
+        <button type="button" class="chip" data-f="question" aria-pressed="false">Հարցեր</button>
+        <button type="button" class="chip" data-f="feedback" aria-pressed="false">Կարծիքներ</button>
+        <button type="button" class="chip" data-f="automation" aria-pressed="false">Ավտոմատացումից</button>
+      </div>
+      <ul class="cv-list" id="cv-list" aria-live="polite"></ul>
+      <div class="cv-more" id="cv-more" aria-hidden="true"></div>
+    </aside>
+
+    <section class="ib-chat" id="chat" aria-label="Զրույց">
+      <div class="ib-empty"><p>Ընտրիր զրույց ձախից</p></div>
+    </section>
+  </section>
+
+  <section class="card bt-box" id="tab-bots" role="tabpanel" aria-labelledby="tab-btn-bots" hidden></section>
+  {% endif %}
+
+  <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Նկար">
+    <button type="button" class="icon-btn lb-close" aria-label="Փակել">✕</button>
+    <img alt="">
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if account %}<script src="{{ asset('js/bots.js') }}"></script>
+<script src="{{ asset('js/inbox.js') }}"></script>{% endif %}
+<script>
+  /* tabs work even without an account */
+  (function () {
+    const ib = document.getElementById("ib");
+    if (ib.dataset.account === "1") return; // inbox.js owns the tabs
+    ib.querySelectorAll("[data-tab]").forEach((b) => b.disabled = b.dataset.tab !== "inbox");
+  })();
+</script>
+{% endblock %}

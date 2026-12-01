@@ -5,12 +5,16 @@ from sqlalchemy.orm import Session
 
 from app.models import IgAccount
 from app.repositories.analytics_repository import AnalyticsRepository
+from app.repositories.bots_repository import BotsRepository
 from app.repositories.competitor_repository import CompetitorRepository
 from app.repositories.finance_repository import FinanceRepository
+from app.repositories.inbox_repository import InboxRepository
 from app.services.analytics_service import AnalyticsService
+from app.services.bots_service import BotsService
 from app.services.competitor_service import CompetitorService
 from app.services.finance_service import FinanceService
 from app.services.home_service import HomeService
+from app.services.inbox_service import InboxService
 from core.database import SessionLocal
 
 NO_ACCOUNT_MESSAGE = "Բազայում Instagram հաշիվ չկա։ Գործարկեք scripts/seed.py-ը դեմո տվյալների համար։"
@@ -55,6 +59,20 @@ def get_competitor_service(
     account: IgAccount = Depends(get_current_ig_account),
 ) -> CompetitorService:
     return CompetitorService(CompetitorRepository(db), AnalyticsRepository(db), account)
+
+
+def get_bots_service(
+    db: Session = Depends(get_db),
+    account: IgAccount = Depends(get_current_ig_account),
+) -> BotsService:
+    return BotsService(BotsRepository(db), account)
+
+
+def get_inbox_service(
+    db: Session = Depends(get_db),
+    account: IgAccount = Depends(get_current_ig_account),
+) -> InboxService:
+    return InboxService(InboxRepository(db), account)
 
 
 def get_home_service(

@@ -10,9 +10,27 @@ from app.models.analytics import (
 from app.models.competitor import Competitor, CompetitorDailyStats, CompetitorPost
 from app.models.finance import Category, Deal, Transaction
 from app.models.ig_account import IgAccount
+from app.models.inbox import (
+    AiSettings,
+    AiUsage,
+    BotRule,
+    BotRun,
+    Contact,
+    Conversation,
+    Message,
+    WebhookEvent,
+)
 from app.models.user import User
 
 __all__ = [
+    "Contact",
+    "Conversation",
+    "Message",
+    "BotRule",
+    "BotRun",
+    "AiSettings",
+    "AiUsage",
+    "WebhookEvent",
     "User",
     "IgAccount",
     "AccountDailyStats",

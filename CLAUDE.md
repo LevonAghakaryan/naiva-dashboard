@@ -13,6 +13,7 @@ Instagram բլոգերների dashboard. FastAPI + Jinja2 + vanilla JS/CSS + My
 |---|---|
 | Վիճակագրություն `/analytics` | `analytics_service.py`, `analytics_repository.py`, `schemas/analytics.py`, `analytics_api.py`, `templates/analytics.html`, `static/js/analytics.js`, `static/css/analytics.css` |
 | Ֆինանսներ `/finance` | `finance_*` նույն թղթապանակներում + `finance.html/js/css` |
+| Նամակներ ու բոտեր `/inbox?tab=inbox\|bots` | `inbox_*` (service, repository, schemas, `inbox_api.py`) + `models/inbox.py`, `inbox.html/js/css`, `inbox-badge.js`; spec՝ `Downloads\creatorly-namakner-boter.md` |
 | Մրցակիցներ `/competitors` | `competitor_*` + `competitors.html/js/css`, `app/integrations/instagram_discovery.py` |
 | Instagram live API (առանց DB, էջ չունի) `/api/instagram/{profile,media,insights}` | `instagram_live_service.py`, `instagram_live_api.py`, `app/integrations/instagram_graph.py` (`get_instagram_credentials()`) |
 | Ընդհանուր | `templates/base.html` (sidebar, mobile nav), `static/css/main.css` (թեմա, `.card`, `.tint tint-*`) |

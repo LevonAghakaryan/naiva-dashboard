@@ -5,6 +5,8 @@ Usage (from the project folder, after db/schema.sql has been run in MySQL):
     .venv\\Scripts\\python.exe scripts\\seed.py --reset      # deletes the demo user and re-creates it
     .venv\\Scripts\\python.exe scripts\\seed.py --analytics  # re-creates only the Instagram data
     .venv\\Scripts\\python.exe scripts\\seed.py --competitors  # re-creates only the demo competitors
+    .venv\\Scripts\\python.exe scripts\\seed.py --inbox  # re-creates only the demo inbox + automations
+    .venv\\Scripts\\python.exe scripts\\seed.py --inbox --account piano_nicecover  # demo inbox on a real account
 
 Last-30-day totals are calibrated to the design (instagram-spec.md):
 Followers 48,214 (+3,940 / −1,060), Reach 312K ▲12.6%, ER 7.9% ▲0.3 pp, Likes 41.2K ▲8.7%,
@@ -41,6 +43,7 @@ from app.models import (  # noqa: E402
 from core.database import SessionLocal  # noqa: E402
 from scripts.seed_competitors import delete_competitors, has_competitors, seed_competitors  # noqa: E402
 from scripts.seed_finance import delete_finance, has_finance, seed_finance  # noqa: E402
+from scripts.seed_inbox import delete_inbox, has_inbox, seed_inbox  # noqa: E402
 
 DEMO_EMAIL = "ani.demo@example.com"
 DEMO_IG_USER_ID = "demo_ani_travels"
@@ -197,6 +200,8 @@ def delete_demo(db: Session) -> bool:
         return False
     delete_finance(db, user.id)
     delete_competitors(db, user.id)
+    for acc_id in db.scalars(select(IgAccount.id).where(IgAccount.user_id == user.id)).all():
+        delete_inbox(db, acc_id)
     delete_analytics(db, select(IgAccount.id).where(IgAccount.user_id == user.id))
     db.execute(delete(IgAccount).where(IgAccount.user_id == user.id))
     db.execute(delete(User).where(User.id == user.id))
@@ -214,6 +219,7 @@ def seed(db: Session, today: date | None = None, rng_seed: int = 42) -> IgAccoun
     seed_finance(db, user, today)
     db.flush()
     seed_competitors(db, user, today)
+    seed_inbox(db, acc)
     return acc
 
 
@@ -287,6 +293,8 @@ def main() -> int:
     parser.add_argument("--finance", action="store_true", help="re-create only the demo user's finance data")
     parser.add_argument("--analytics", action="store_true", help="re-create only the demo Instagram data")
     parser.add_argument("--competitors", action="store_true", help="re-create only the demo competitors")
+    parser.add_argument("--inbox", action="store_true", help="re-create only the demo inbox + automations")
+    parser.add_argument("--account", help="with --inbox: put the demo inbox on this Instagram username instead")
     args = parser.parse_args()
 
     try:
@@ -303,6 +311,26 @@ def main() -> int:
                 db.commit()
                 print(f"Instagram-ի դեմո տվյալները նորից ստեղծված են՝ @{acc.username}: "
                       f"{len(acc.daily_stats)} օր, {len(acc.posts)} փոստ/story։")
+                return 0
+            if args.inbox:
+                if args.account:
+                    acc = db.scalar(select(IgAccount).where(IgAccount.username == args.account.lstrip("@")))
+                    if acc is None:
+                        print(f"@{args.account} հաշիվ բազայում չկա։")
+                        return 1
+                    delete_inbox(db, acc.id, demo_only=True)
+                    n = seed_inbox(db, acc)
+                    db.commit()
+                    print(f"@{acc.username}: դեմո նամակներ՝ {n} զրույց, 3 ավտոմատացում (հաշվի սեփական տվյալներին չդիպավ)։")
+                    return 0
+                acc = existing and db.scalar(select(IgAccount).where(IgAccount.user_id == existing.id))
+                if acc is None:
+                    print("Դեմո օգտատեր չկա։ Նախ՝ scripts/seed.py")
+                    return 1
+                delete_inbox(db, acc.id)
+                n = seed_inbox(db, acc)
+                db.commit()
+                print(f"Նամակների և բոտերի դեմո տվյալները նորից ստեղծված են՝ {n} զրույց, 3 ավտոմատացում։")
                 return 0
             if args.competitors:
                 if existing is None:
@@ -325,6 +353,12 @@ def main() -> int:
                 return 0
             if existing is not None:
                 if not args.reset:
+                    acc = db.scalar(select(IgAccount).where(IgAccount.user_id == existing.id))
+                    if acc is not None and not has_inbox(db, acc.id):
+                        seed_inbox(db, acc)
+                        db.commit()
+                        print("Նամակների և բոտերի դեմո տվյալներն ավելացված են։")
+                        return 0
                     if not has_competitors(db, existing.id):
                         seed_competitors(db, existing)
                         db.commit()
