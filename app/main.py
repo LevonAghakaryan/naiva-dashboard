@@ -1,4 +1,5 @@
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -13,15 +14,27 @@ from app.routers import (
     inbox_api,
     instagram_api,
     instagram_live_api,
+    media_api,
     pages,
+    webhooks_api,
 )
-from app.services.bots_service import BotsInvalid, BotsNotFound, ProRequired
+from app.services.bots_service import AiUnavailable, BotsInvalid, BotsNotFound, ProRequired
 from app.services.competitor_service import CompetitorInvalid, CompetitorNotFound
 from app.services.finance_service import FinanceInvalid, FinanceNotFound
-from app.services.inbox_service import InboxInvalid, InboxNotFound, WindowClosed
+from app.services import webhook_service
+from app.services.inbox_service import InboxInvalid, InboxNotFound, InboxSendFailed, WindowClosed
 from core.config import BASE_DIR, settings
 
-app = FastAPI(title=settings.app_name, debug=settings.debug)
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # Webhooks and queued DMs are processed by one background thread (settings.bots_worker).
+    if settings.bots_worker:
+        webhook_service.start_worker()
+    yield
+    webhook_service.stop_worker()
+
+
+app = FastAPI(title=settings.app_name, debug=settings.debug, lifespan=lifespan)
 
 # Which Instagram settings were loaded (never the values themselves).
 logging.getLogger("uvicorn.error").info(
@@ -37,8 +50,10 @@ app.include_router(competitor_api.router)
 app.include_router(home_api.router)
 app.include_router(inbox_api.router)
 app.include_router(bots_api.router)
+app.include_router(media_api.router)
 app.include_router(instagram_api.router)
 app.include_router(instagram_live_api.router)
+app.include_router(webhooks_api.router)
 app.include_router(pages.router)
 
 
@@ -69,6 +84,16 @@ def _bots_invalid(_: Request, exc: BotsInvalid):
 @app.exception_handler(ProRequired)
 def _pro_required(_: Request, exc: ProRequired):
     return JSONResponse(status_code=403, content={"detail": str(exc), "code": "pro_required"})
+
+
+@app.exception_handler(AiUnavailable)
+def _ai_unavailable(_: Request, exc: AiUnavailable):
+    return JSONResponse(status_code=503, content={"detail": str(exc), "code": "ai_unavailable"})
+
+
+@app.exception_handler(InboxSendFailed)
+def _send_failed(_: Request, exc: InboxSendFailed):
+    return JSONResponse(status_code=502, content={"detail": str(exc)})
 
 
 @app.exception_handler(WindowClosed)

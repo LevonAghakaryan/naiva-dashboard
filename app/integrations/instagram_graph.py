@@ -219,10 +219,12 @@ class InstagramClient:
 
     # ---------- low level
 
-    def _request(self, method: str, url: str, form: dict | None = None, hide: tuple[str, ...] = ()) -> dict:
+    def _request(self, method: str, url: str, form: dict | None = None, hide: tuple[str, ...] = (),
+                 retries: int | None = None) -> dict:
         secrets = (self.token, settings.meta_app_secret, *hide)
+        retries = self.retries if retries is None else retries
         last: Exception | None = None
-        for attempt in range(self.retries + 1):
+        for attempt in range(retries + 1):
             self.calls += 1
             try:
                 status, body = self.transport(method, url, form, self.timeout)
@@ -238,7 +240,7 @@ class InstagramClient:
                 last = self._error(status, payload, secrets)
                 if status < 500:  # only server errors and network failures are retried
                     raise last
-            if attempt < self.retries:
+            if attempt < retries:
                 self.sleep(2 ** attempt)
         assert last is not None
         raise last
@@ -268,6 +270,33 @@ class InstagramClient:
         params["access_token"] = self.token
         url = f"{GRAPH_HOST}/{settings.graph_api_version}/{path}?{urllib.parse.urlencode(params)}"
         return self._request("GET", url)
+
+    def _post(self, path: str, **form) -> dict:
+        """Writes are never retried automatically: a retry after a timeout could send a DM twice."""
+        form["access_token"] = self.token
+        return self._request("POST", f"{GRAPH_HOST}/{settings.graph_api_version}/{path}", form, retries=0)
+
+    # ---------- messaging & comments (instagram_manage_messages / instagram_manage_comments)
+
+    def send_message(self, recipient: dict, message: dict) -> dict:
+        """POST /{ig-id}/messages. recipient = {"id": IGSID} or {"comment_id": …} (private reply:
+        one per comment, within 7 days). Returns {"recipient_id", "message_id"}."""
+        return self._post(f"{self.account_id}/messages", recipient=json.dumps(recipient),
+                          message=json.dumps(message, ensure_ascii=False))
+
+    def reply_comment(self, comment_id: str, text: str) -> dict:
+        """Public reply under the post: POST /{comment-id}/replies → {"id"}."""
+        return self._post(f"{comment_id}/replies", message=text)
+
+    def user_profile(self, igsid: str, fields: str) -> dict:
+        """Instagram-scoped user profile (only after the person messaged the account)."""
+        return self._get(igsid, fields=fields)
+
+    def media_info(self, media_id: str) -> dict:
+        return self._get(media_id, fields=MEDIA_FIELDS)
+
+    def subscribe_webhooks(self, fields: str) -> dict:
+        return self._post(f"{self.account_id}/subscribed_apps", subscribed_fields=fields)
 
     # ---------- OAuth
 

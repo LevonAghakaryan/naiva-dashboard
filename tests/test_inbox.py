@@ -11,6 +11,7 @@ from app.dependencies import get_db
 from app.main import app
 from app.models import Conversation, Deal, Message
 from app.services.inbox_service import now
+from core.config import settings
 from scripts.seed import seed
 
 
@@ -112,6 +113,9 @@ def test_deal_is_created_once(client, db):
     assert db.get(Deal, first["id"]).stage == "negotiation"
 
 
-def test_suggestions_and_page(client, db):
-    assert len(client.get(f"/api/inbox/conversations/{conv_id(db, 'City Mall')}/ai-suggestions").json()["items"]) == 3
+def test_suggestions_and_page(client, db, monkeypatch):
+    url = f"/api/inbox/conversations/{conv_id(db, 'City Mall')}/ai-suggestions"
+    assert client.get(url).json()["items"] == []  # AI is «Շուտով» by default
+    monkeypatch.setattr(settings, "ai_features", True)
+    assert len(client.get(url).json()["items"]) == 3
     assert client.get("/inbox").status_code == 200

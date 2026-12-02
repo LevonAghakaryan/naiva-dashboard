@@ -132,6 +132,7 @@ class RuleListItem(BaseModel):
 class RulesList(BaseModel):
     items: list[RuleListItem]
     ai_enabled: bool
+    ai_available: bool
 
 
 class ActivateOut(BaseModel):
@@ -144,6 +145,7 @@ class MetaOut(BaseModel):
     is_pro: bool
     username: str
     avatar_url: str | None
+    ai_available: bool  # false → AI parts are shown as «Շուտով» (not available yet)
 
 
 class StatsOut(BaseModel):

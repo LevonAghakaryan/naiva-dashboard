@@ -4,3 +4,9 @@ __pycache__/
 *.pyc
 .env
 *.db
+
+# local dev tools (cloudflared tunnel)
+.tools/
+
+# server-side caches (post thumbnails)
+data/

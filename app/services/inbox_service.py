@@ -3,7 +3,11 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from app.integrations.instagram_graph import InstagramError
+from app.integrations.instagram_messenger import messenger_for, text_message
 from app.models import Conversation, Deal, IgAccount, Message
+from app.models.inbox import mid_key
+from app.services.media_service import avatar_url, thumb_url
 from app.repositories.inbox_repository import InboxRepository
 from app.schemas.inbox import (
     ContactOut,
@@ -33,6 +37,10 @@ class InboxInvalid(Exception):
 
 
 class WindowClosed(Exception):
+    pass
+
+
+class InboxSendFailed(Exception):
     pass
 
 
@@ -79,9 +87,10 @@ def _preview(m: Message | None) -> str:
 
 
 class InboxService:
-    def __init__(self, repo: InboxRepository, account: IgAccount):
+    def __init__(self, repo: InboxRepository, account: IgAccount, messenger_factory=messenger_for):
         self.repo = repo
         self.account = account
+        self.messenger_factory = messenger_factory
 
     # ---------- list ----------
     def conversations(self, filter_: str = "all", q: str | None = None, cursor: str | None = None,
@@ -103,7 +112,7 @@ class InboxService:
         return ConversationItem(
             id=c.id,
             contact=ContactOut(id=ct.id, name=ct.name or ct.username or "Instagram user", username=ct.username,
-                               avatar_url=ct.profile_pic_url, followers=ct.followers_count, type=ct.type),
+                               avatar_url=avatar_url(ct), followers=ct.followers_count, type=ct.type),
             category=c.category, is_important=c.is_important, bot_paused=c.bot_paused,
             unread_count=c.unread_count, last_message_at=c.last_message_at,
             preview=_preview(last), last_sender=last.sender if last else None,
@@ -129,7 +138,7 @@ class InboxService:
             source = SourceCard(
                 rule=item.source_rule, trigger_type=rule.trigger_type if rule else None,
                 comment_text=conv.source_comment_text,
-                media_type=post.type if post else None, media_thumb=post.thumbnail_url if post else None,
+                media_type=post.type if post else None, media_thumb=thumb_url(post),
                 media_permalink=post.permalink if post else None,
             )
         return ConversationDetail(**item.model_dump(), window_expires_at=conv.window_expires_at,
@@ -157,13 +166,21 @@ class InboxService:
                           attachment_url=m.attachment_url, payload=m.payload, rule_id=m.rule_id, sent_at=m.sent_at)
 
     def send(self, conv_id: int, text: str) -> MessageOut:
-        """Reply as the blogger. Instagram allows it only within 24h of the person's last message.
-        Phase 2: stored locally; Phase 5 sends it through the Instagram API first."""
+        """Reply as the blogger: sent through Instagram first, stored only when Instagram accepted it.
+        Instagram allows it only within 24h of the person's last message (or click)."""
         conv = self._get(conv_id)
         t = now()
         if conv.window_expires_at is None or conv.window_expires_at <= t:
             raise WindowClosed("24 ժամն անցել է․ կարող ես պատասխանել, երբ մարդը նորից գրի")
-        msg = self.repo.add_message(Message(conversation_id=conv.id, direction="out", sender="user",
+        mid = None
+        igsid = conv.contact.ig_scoped_id
+        if not igsid.startswith(("demo_", "sim_")):  # demo / simulator contacts don't exist on Instagram
+            messenger = self.messenger_factory(self.account)
+            try:
+                mid = messenger.send({"id": igsid}, text_message(text))
+            except InstagramError as e:
+                raise InboxSendFailed(f"Instagram-ը չընդունեց նամակը. {e}") from e
+        msg = self.repo.add_message(Message(conversation_id=conv.id, ig_message_id=mid_key(mid), direction="out", sender="user",
                                             message_type="text", body=text, sent_at=t))
         conv.last_message_at = t
         conv.unread_count = 0

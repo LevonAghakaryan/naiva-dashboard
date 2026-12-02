@@ -89,7 +89,8 @@
   width: 44px; height: 44px; border-radius: 50%; flex: none; display: grid; place-items: center; overflow: hidden;
   background: var(--bg); color: var(--fg); font-weight: 700; font-size: 15px;
 }
-.av img { width: 100%; height: 100%; object-fit: cover; }
+.av { position: relative; }
+.av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 .av-1 { --bg: var(--c-eef4ff); --fg: var(--c-1d4ed8); }
 .av-2 { --bg: var(--c-dcfce7); --fg: var(--c-166534); }
 .av-3 { --bg: var(--c-fce7f3); --fg: var(--c-9d174d); }
@@ -292,3 +293,9 @@
   .tag { height: 24px; }
   .cv-badge { min-width: 24px; height: 24px; }
 }
+
+/* AI is «Շուտով» (AI_FEATURES=false): shown, but not available */
+.ai-label.is-off { color: var(--muted); }
+.soon { margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--c-eef1f5); color: var(--muted); font-size: 11.5px; font-weight: 700; }
+.ai-off-note { margin: 0; padding: 10px 12px; border-radius: 12px; border: 1px dashed var(--border); color: var(--muted); font-size: 13px; }
+@media (max-width: 767px) { .soon, .ai-off-note { font-size: 14px; } }

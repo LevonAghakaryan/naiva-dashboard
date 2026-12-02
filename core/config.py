@@ -48,6 +48,15 @@ class Settings(BaseSettings):
     instagram_resync_days: int = 3  # nightly sync re-reads the last N days (late-arriving data)
     instagram_media_limit: int = 50  # newest posts whose insights are refreshed each sync
 
+    # Inbox & automations (creatorly-namakner-boter.md §8)
+    meta_webhook_verify_token: str = ""  # the same string as in Meta → Configure webhooks
+    webhook_fields: str = "comments,messages,messaging_postbacks"
+    instagram_send: bool = True  # false = never call Instagram for DMs/replies (log only), for local tries
+    bots_hourly_limit: int = 200  # automated DMs per account per hour
+    bots_worker: bool = True  # background thread that processes webhooks and queued DMs
+    # AI (replies, suggestions, «Փորձել»): shown in the UI as «Շուտով» until switched on (a future plan feature)
+    ai_features: bool = False
+
     @property
     def instagram_configured(self) -> bool:
         return bool(self.meta_app_id and self.meta_app_secret and self.meta_config_id)

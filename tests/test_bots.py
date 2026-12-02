@@ -11,6 +11,7 @@ from app.dependencies import get_db
 from app.main import app
 from app.models import BotRule, Post, User
 from app.services.bot_matching import clean_keywords, contains_keyword, matches
+from core.config import settings
 from scripts.seed import seed
 
 
@@ -18,7 +19,18 @@ from scripts.seed import seed
 
 @pytest.mark.parametrize("text,kw,ok", [
     ("Գայդ", "գայդ", True),
-    ("ուզում եմ ԳԱՅԴԸ", "գայդ", False),          # part of another word
+    ("ուզում եմ ԳԱՅԴԸ", "գայդ", True),           # a word form (article)
+    ("արժեքը որքան է", "արժեք", True),
+    ("Արժեքներից խոսենք", "արժեք", True),
+    ("շատ արժեքավոր փոստ էր", "արժեք", False),   # another word, not a form
+    ("ինչ արժե", "արժեք", False),
+    ("Какая цена?", "цена", True),
+    ("Скажите цену", "цена", True),
+    ("Сколько стоят цены", "цена", True),
+    ("ценный совет", "цена", False),
+    ("what are your prices?", "price", True),
+    ("գինը՞", "գին", True),
+    ("Բարև, ինչ   արժե Reels-ը?", "ինչ արժե", True),   # a phrase
     ("Ուղարկի՛ր գայդ, խնդրում եմ!!!", "գայդ", True),
     ("Գինը՞", "գինը", True),
     ("գինի", "գին", False),
@@ -69,7 +81,7 @@ def body(rule, **over):
 def test_list_and_ai_flag(client):
     d = client.get("/api/bots/rules").json()
     assert [r["status"] for r in d["items"]] == ["draft", "paused", "active"]
-    assert d["ai_enabled"] is True
+    assert d["ai_enabled"] is False  # AI is «Շուտով» (AI_FEATURES off)
     assert [r["status"] for r in client.get("/api/bots/rules", params={"status": "off"}).json()["items"]] == ["draft", "paused"]
 
 
@@ -175,7 +187,18 @@ def test_media_paging_and_wrong_media(client, db):
     assert res.status_code == 422  # a reel is not a story
 
 
-def test_stats_and_ai_settings(client):
+def test_ai_is_soon_by_default(client):
+    assert client.get("/api/bots/meta").json()["ai_available"] is False
+    d = client.get("/api/bots/rules").json()
+    assert d["ai_available"] is False and d["ai_enabled"] is False  # demo has AI on, but the feature is off
+    ai = client.get("/api/bots/ai-settings").json()
+    assert client.put("/api/bots/ai-settings", json=ai).status_code == 503
+    r = client.post("/api/bots/ai-settings/test", json={"question": "Ինչ արժե"})
+    assert r.status_code == 503 and r.json()["code"] == "ai_unavailable"
+
+
+def test_stats_and_ai_settings(client, monkeypatch):
+    monkeypatch.setattr(settings, "ai_features", True)
     s = client.get("/api/bots/stats", params={"range": "7d"}).json()
     assert s["active_rules"] == 1 and s["dm_sent"] >= 1 and s["clicks"] == 1
     ai = client.get("/api/bots/ai-settings").json()

@@ -22,6 +22,8 @@ from app.schemas.bots import (
     RuleStats,
     StatsOut,
 )
+from app.services.media_service import thumb_url
+from core.config import settings
 from app.services.bot_matching import clean_keywords, contains_keyword, normalize, tokens
 
 PRO_PLANS = ("pro", "business")
@@ -45,6 +47,18 @@ class ProRequired(Exception):
     pass
 
 
+class AiUnavailable(Exception):
+    pass
+
+
+AI_SOON = "AI պատասխանները ժամանակավորապես հասանելի չեն"
+
+
+def _require_ai() -> None:
+    if not settings.ai_features:
+        raise AiUnavailable(AI_SOON)
+
+
 def now() -> datetime:
     return datetime.now().replace(microsecond=0)
 
@@ -52,7 +66,7 @@ def now() -> datetime:
 def _media(p: Post | None) -> MediaOut | None:
     if p is None:
         return None
-    return MediaOut(id=p.id, type=p.type, thumb=p.thumbnail_url, caption=(p.caption or "")[:140] or None,
+    return MediaOut(id=p.id, type=p.type, thumb=thumb_url(p), caption=(p.caption or "")[:140] or None,
                     permalink=p.permalink, posted_at=p.posted_at)
 
 
@@ -99,6 +113,7 @@ class BotsService:
 
     def meta(self) -> MetaOut:
         return MetaOut(plan=self.account.user.plan, is_pro=self.is_pro, username=self.account.username,
+                       ai_available=settings.ai_features,
                        avatar_url=self.account.profile_pic_url)
 
     def _check_plan(self, trigger_type: str, media_mode: str | None, cfg: RuleConfig) -> None:
@@ -118,11 +133,12 @@ class BotsService:
             rows = [r for r in rows if r.status != "active"]
         posts = self.repo.posts_by_id({r.media_id for r in rows if r.media_id})
         ai = self.repo.ai_settings(self.account.id)
-        return RulesList(ai_enabled=bool(ai and ai.enabled), items=[
+        return RulesList(ai_enabled=bool(ai and ai.enabled) and settings.ai_features,
+                         ai_available=settings.ai_features, items=[
             RuleListItem(id=r.id, name=r.name, trigger_type=r.trigger_type, status=r.status,
                          keywords=r.keywords or [], match_mode=r.match_mode,
                          media_type=posts[r.media_id].type if r.media_id in posts else None,
-                         media_thumb=posts[r.media_id].thumbnail_url if r.media_id in posts else None,
+                         media_thumb=thumb_url(posts.get(r.media_id)),
                          dm_sent=r.stats_dm_sent, clicks=r.stats_clicks) for r in rows])
 
     def _get(self, rule_id: int) -> BotRule:
@@ -322,6 +338,7 @@ class BotsService:
                             tone=s.tone, emojis=s.emojis, handoff=s.handoff or [], language_mode=s.language_mode)
 
     def save_ai_settings(self, data: AiSettingsIO) -> AiSettingsIO:
+        _require_ai()
         s = self.repo.ai_settings(self.account.id)
         if s is None:
             s = AiSettings(ig_account_id=self.account.id)
@@ -333,6 +350,7 @@ class BotsService:
         return self.ai_settings()
 
     def ai_test(self, question: str) -> AiTestOut:
+        _require_ai()
         """Phase 3 stand-in until the AI provider is connected (Phase 6): answers from the FAQ and prices only,
         hands off what it can't answer — the same rules the real AI will follow."""
         s = self.ai_settings()

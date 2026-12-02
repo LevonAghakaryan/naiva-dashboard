@@ -13,6 +13,7 @@
   const ICON = {
     plus: '<path d="M12 5v14M5 12h14"/>',
     spark: '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/>',
+    chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     comment: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
     story: '<circle cx="12" cy="12" r="9" stroke-dasharray="3 2.4"/><path d="M12 8v8M8 12h8"/>',
     dm: '<path d="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="m3 7 9 6 9-6"/>',
@@ -116,6 +117,8 @@
     box.innerHTML = `
       <aside class="bt-list" aria-label="Ավտոմատացումներ">
         <div class="bt-new"><button type="button" class="btn btn-primary" data-a="new" aria-haspopup="menu" aria-expanded="false">${svg("plus")}Նոր ավտոմատացում</button></div>
+        <button type="button" class="bt-ai bt-ov" data-a="overview" aria-current="true"><span class="ic">${svg("chart")}</span><span>Ընդհանուր</span>
+          <span class="st">Այսօր և 7 օր</span></button>
         <button type="button" class="bt-ai" data-a="open-ai"></button>
         <div class="bt-filters" role="group" aria-label="Ֆիլտրեր">
           <button type="button" class="chip" data-f="all" aria-pressed="true">Բոլորը</button>
@@ -133,10 +136,12 @@
 
   // ---------- list ----------
   function renderList() {
-    const ai = box.querySelector(".bt-ai");
+    box.querySelector(".bt-ov").setAttribute("aria-current", String(S.sel === null));
+    const ai = box.querySelector('[data-a="open-ai"]');
     ai.setAttribute("aria-current", String(S.sel === "ai"));
     ai.innerHTML = `<span class="ic">${svg("spark")}</span><span>AI պատասխաններ</span>
-      <span class="st"><span class="dot ${S.aiEnabled ? "active" : "paused"}" aria-hidden="true"></span>${S.aiEnabled ? "Միացված" : "Անջատված"}</span>`;
+      ${S.meta && !S.meta.ai_available ? '<span class="st"><span class="soon">Շուտով</span></span>'
+        : `<span class="st"><span class="dot ${S.aiEnabled ? "active" : "paused"}" aria-hidden="true"></span>${S.aiEnabled ? "Միացված" : "Անջատված"}</span>`}`;
     box.querySelectorAll("[data-f]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.f === S.filter)));
     const rows = S.rules.filter((r) => S.filter === "all" || (S.filter === "active" ? r.status === "active" : r.status !== "active"));
     const ul = $("#bt-rules");
@@ -208,14 +213,14 @@
   }
 
   // ---------- selection ----------
-  async function select(sel, push, preloaded) {
-    if (sel === S.sel && !preloaded) return;
+  async function select(sel, push, preloaded, openOverview) {
+    if (sel === S.sel && !preloaded && !openOverview) return;
     if (!(await canLeave())) return;
     S.sel = sel; S.errors = {}; S.warnings = []; S.mview = "edit"; S.whyOpen = false; S.aiTest = null;
     S.rule = null; S.draft = null; S.dirty = false;
     syncUrl(push);
     renderList();
-    box.classList.toggle("is-open", !!sel);
+    box.classList.toggle("is-open", !!sel || !!openOverview); // phone: the overview opens full screen too
     if (!sel) return renderOverview();
     $("#bt-main").innerHTML = `<div class="bt-scroll">${[70, 160, 120, 200].map((h) => `<span class="skeleton" style="height:${h}px;border-radius:16px"></span>`).join("")}</div>`;
     try {
@@ -249,9 +254,11 @@
   // ---------- overview / empty states ----------
   async function renderOverview() {
     const main = $("#bt-main");
+    const top = `<div class="bt-mtop"><button type="button" class="icon-btn" data-a="back" aria-label="Վերադառնալ ցուցակին">${svg("back")}</button><span class="t">Ընդհանուր</span></div>`;
+    main.classList.remove("show-prev");
     renderPreview();
     if (!S.rules.length) {
-      main.innerHTML = `<div class="bt-scroll"><div class="bt-center" style="flex:none;padding-top:28px">
+      main.innerHTML = top + `<div class="bt-scroll"><div class="bt-center" style="flex:none;padding-top:28px">
           <span class="ib-empty-ic" aria-hidden="true">${svg("spark")}</span>
           <h2 class="ov-h">Ստեղծիր առաջին ավտոմատացումը</h2>
           <p style="margin:0">Ընտրիր պատրաստի կաղապար կամ սկսիր զրոյից՝ «+ Նոր ավտոմատացում»</p></div>
@@ -259,17 +266,16 @@
           <span class="ic">${svg(t.icon)}</span><b>${t.title}</b><span>${t.text}</span></button>`).join("")}</div></div>`;
       return;
     }
-    main.innerHTML = `<div class="bt-scroll"><span class="skeleton" style="height:180px;border-radius:16px"></span></div>`;
+    main.innerHTML = top + `<div class="bt-scroll"><span class="skeleton" style="height:180px;border-radius:16px"></span></div>`;
     try {
       const [today, week] = await Promise.all([api("/api/bots/stats?range=today"), api("/api/bots/stats?range=7d")]);
       if (S.sel) return;
-      const tiles = (s) => [["Տրիգերներ", s.triggered], ["Ուղարկված DM", s.dm_sent], ["Սեղմումներ", s.clicks], ["Հղումներ", s.links], ["AI պատասխաններ", s.ai_replies]]
+      const tiles = (s) => [["Բոտը արձագանքեց", s.triggered], ["Ուղարկված DM", s.dm_sent], ["Սեղմումներ", s.clicks], ["Հղումներ", s.links], ["AI պատասխաններ", s.ai_replies]]
         .map(([l, v]) => `<div class="ov-tile"><b>${fmt.full(v)}</b><span>${l}</span></div>`).join("");
-      main.innerHTML = `<div class="bt-scroll">
+      main.innerHTML = top + `<div class="bt-scroll">
         <h2 class="ov-h">Այսօր</h2><div class="ov-grid">${tiles(today)}</div>
         <h2 class="ov-h">Վերջին 7 օրը</h2><div class="ov-grid">${tiles(week)}</div>
-        <p class="muted">${today.active_rules} միացված ավտոմատացում</p>
-        <div class="bt-center" style="flex:none"><p style="margin:0">Ընտրիր ավտոմատացում ձախից</p></div></div>`;
+        <p class="muted">${today.active_rules} միացված ավտոմատացում · ավտոմատացումը խմբագրելու համար ընտրիր այն ցուցակից</p></div>`;
     } catch (e) { main.innerHTML = `<div class="bt-center"><p>${esc(e.message)}</p></div>`; }
   }
 
@@ -296,7 +302,7 @@
           <button type="button" class="switch" role="switch" data-a="onoff" aria-checked="${r.status === "active"}" aria-label="Միացված"></button></label>
         <button type="button" class="btn bt-prev-btn" data-a="drawer">${svg("eye")}Նախադիտում</button>
         <span class="bt-more-d">${moreBtn()}</span>
-        ${r.status !== "draft" ? `<div class="bt-statline"><span>Քոմենթներ <b>${fmt.full(st.triggered)}</b></span><span>DM <b>${fmt.full(st.dm_sent)}</b></span>
+        ${r.status !== "draft" ? `<div class="bt-statline"><span>Բոտը արձագանքեց <b>${fmt.full(st.triggered)}</b></span><span>DM <b>${fmt.full(st.dm_sent)}</b></span>
           <span>Սեղմումներ <b>${fmt.full(st.clicks)}</b></span><span>Հղումներ <b>${fmt.full(st.links)}</b></span></div>` : ""}
       </div>`;
   }
@@ -332,7 +338,7 @@
   }
   const pickHtml = (p, sel) => `<button type="button" class="pick" data-pick="${p.id}" aria-pressed="${p.id === sel}"
     aria-label="${esc((p.caption || (p.type === "reels" ? "Reels" : p.type === "story" ? "Story" : "Փոստ")) + " · " + fmt.dayMonth(p.posted_at))}">
-    ${p.thumb ? `<img onerror="this.remove()" src="${esc(p.thumb)}" alt="" loading="lazy">` : `<span class="cap">${esc(p.caption || "")}</span>`}${p.type === "reels" ? '<span class="play">▶</span>' : ""}</button>`;
+    <span class="cap">${esc(p.caption || "")}</span>${p.thumb ? `<img onerror="this.remove()" src="${esc(p.thumb)}" alt="" loading="lazy">` : ""}${p.type === "reels" ? '<span class="play">▶</span>' : ""}</button>`;
 
   function keywordsStep(n) {
     const r = S.draft, dm = r.trigger_type === "dm_keyword", story = r.trigger_type === "story_reply";
@@ -342,7 +348,7 @@
       <div class="step-h"><span class="step-n">${n}</span><span class="step-t">${title}</span></div>
       <label class="radio"><input type="radio" name="match_mode" value="keywords" ${r.match_mode === "keywords" ? "checked" : ""}><span>կոնկրետ բառ կամ բառեր</span></label>
       ${r.match_mode === "keywords" ? `<div class="chipbox" data-a="focus-kw">${chips}<input id="kw-in" placeholder="${r.keywords.length ? "" : "Օրինակ՝ գայդ, guide"}" aria-label="Բանալի բառեր"></div>
-        <span class="hint">Բառերը բաժանիր ստորակետով</span>
+        <span class="hint">Բառերը բաժանիր ստորակետով։ Կարող ես գրել նաև արտահայտություն («ինչ արժե»)։ Բառի ձևերն էլ են հաշվվում՝ «արժեք» → «արժեքը», «արժեքներ»։</span>
         <div class="examples"><span class="hint">Օրինակ՝</span>${EXAMPLES.map((e) => `<button type="button" class="ex" data-ex="${e}">+ ${e}</button>`).join("")}</div>` : ""}
       <label class="radio"><input type="radio" name="match_mode" value="any" ${r.match_mode === "any" ? "checked" : ""}><span>${dm ? "ցանկացած նամակ" : "ցանկացած բառ"}</span></label>
       ${stepErr("keywords")}</section>`;
@@ -621,6 +627,10 @@
   function previewBody() {
     const user = S.meta.username;
     if (S.sel === "ai") {
+      if (!S.meta.ai_available) {
+        return phone(`<div class="ph-bar">${phAv()}<span>${esc(user)}</span></div>`,
+          '<div class="ph-empty">✦ AI պատասխանները շուտով կհասանելի դառնան</div>');
+      }
       const a = S.aiDraft;
       const q = a.faq.find((f) => f.q && f.a);
       const lines = [msg("Բարև, ինչ արժե Reels-ը?", true)];
@@ -637,8 +647,16 @@
           <div class="ph-msg" style="align-self:stretch;max-width:none;background:transparent;border:1px solid #3F3F46">Պատասխանել ${esc(user)}-ին…</div>`);
       }
       const label = d.media_mode === "any" ? "Ցանկացած փոստ" : d.media_mode === "next" ? "Հաջորդ փոստը" : "Ընտրիր փոստը";
+      const cover = m && m.thumb ? `<img onerror="this.remove()" src="${esc(m.thumb)}" alt="">` : "";
+      const fallback = `<span class="ph-ph">${esc(m ? (m.caption || (m.type === "reels" ? "Reels" : "Փոստ")) : label)}</span>`;
+      if (m && m.type === "reels") {
+        // like the Reels viewer: the whole 9:16 cover, actions on the right, name + 2 caption lines over it
+        return phone("", `<div class="ph-reel">${fallback}${cover}
+          <div class="ph-reel-side"><span>♡</span><span>◯</span><span>▷</span></div>
+          <div class="ph-reel-cap"><div class="u">${phAv()}<b>${esc(user)}</b></div><div class="t">${esc(m.caption || "")}</div></div></div>`);
+      }
       return phone(`<div class="ph-bar">${phAv()}<span>${esc(user)}</span></div>`,
-        `<div class="ph-img">${m && m.thumb ? `<img onerror="this.remove()" src="${esc(m.thumb)}" alt="">` : `<span style="padding:16px;text-align:center">${esc(m ? (m.caption || (m.type === "reels" ? "Reels" : "Փոստ")) : label)}</span>`}</div>
+        `<div class="ph-img">${fallback}${cover}</div>
         <div class="ph-icons"><span>♡</span><span>◯</span><span>▷</span></div>
         <div class="ph-cap"><b>${esc(user)}</b> ${esc((m && m.caption) || "")}</div>`);
     }
@@ -687,14 +705,18 @@
     const chk = (v, l) => `<label class="check"><input type="checkbox" data-handoff="${v}" ${a.handoff.includes(v) ? "checked" : ""}>${l}</label>`;
     const rad = (name, v, l) => `<label class="radio"><input type="radio" name="${name}" value="${v}" ${a[name] === v ? "checked" : ""}><span>${l}</span></label>`;
     const t = S.aiTest;
+    const off = !S.meta.ai_available; // «Շուտով»: visible, not editable
     main.classList.toggle("show-prev", S.mview === "preview");
     main.innerHTML = `<div class="bt-mtop"><button type="button" class="icon-btn" data-a="back" aria-label="Վերադառնալ ցուցակին">${svg("back")}</button><span class="t">AI պատասխաններ</span></div>
       <div class="bt-mseg" role="group" aria-label="Տեսք"><button type="button" data-mview="edit" aria-pressed="${S.mview === "edit"}">Կարգավորում</button>
         <button type="button" data-mview="preview" aria-pressed="${S.mview === "preview"}">Նախադիտում</button></div>
       <div class="bt-head"><span class="bt-name" style="border:0">✦ AI պատասխաններ</span>
-        <label class="bt-onoff">Միացնել AI պատասխանները <button type="button" class="switch" role="switch" data-ai-sw="enabled" aria-checked="${a.enabled}" aria-label="Միացնել AI պատասխանները"></button></label>
+        <label class="bt-onoff">Միացնել AI պատասխանները <button type="button" class="switch" role="switch" data-ai-sw="enabled" aria-checked="${a.enabled && !off}" aria-label="Միացնել AI պատասխանները" ${off ? "disabled" : ""}></button></label>
         <button type="button" class="btn bt-prev-btn" data-a="drawer">${svg("eye")}Նախադիտում</button></div>
       <div class="bt-scroll">
+        ${off ? `<div class="ai-soon" role="note"><b>${svg("spark")}AI պատասխանները ժամանակավորապես հասանելի չեն</b>
+          <span>Այս հնարավորությունը շուտով կավելացվի։ Կարգավորումները կարող ես տեսնել, բայց դեռ չես կարող փոխել։</span></div>` : ""}
+        <fieldset class="ai-fields" ${off ? "disabled" : ""}>
         <p class="hint" style="margin:0">AI-ն պատասխանում է միայն այն նամակներին, որոնք ոչ մի ավտոմատացման չեն համապատասխանում, եթե զրույցում բոտը կանգնեցված չէ, և 24 ժամը բաց է։</p>
         <section class="step"><div class="field"><label for="ai-about">Ինչի մասին է էջդ</label>
           <textarea id="ai-about" class="ta" data-ak="about" maxlength="2000" placeholder="Ով ես, ինչ ես առաջարկում">${esc(a.about)}</textarea></div>
@@ -711,6 +733,7 @@
           <form class="try-row" data-a="try"><input id="ai-try" class="inp" placeholder="Գրիր օրինակ հարց…" maxlength="500"><button class="btn btn-primary" type="submit">Փորձել</button></form>
           ${t ? `<div class="try-out">${t.answer ? `<div>${esc(t.answer)}</div>` : '<div class="handoff">→ Կփոխանցվի քեզ, AI-ն չի պատասխանի</div>'}<span class="hint">${esc(t.note)}</span></div>` : ""}
         </section>
+        </fieldset>
       </div><div class="bt-mprev" id="bt-mprev"></div>${saveBarHtml()}`;
     renderPreview();
   }
@@ -762,7 +785,10 @@
     switch (a.dataset.a) {
       case "new": return newMenu(a);
       case "open-ai": return select("ai", true);
-      case "back": return select(null, false);
+      case "overview": return select(null, true, null, true);
+      case "back":
+        if (S.sel === null) { box.classList.remove("is-open"); return; } // phone: close the overview
+        return select(null, false);
       case "more": return moreMenu(a);
       case "onoff": return toggleActive();
       case "save": return S.sel === "ai" ? saveAi() : saveRule(false);

@@ -1,6 +1,7 @@
 """Inbox & automations tables (block 3 of db/schema.sql, v1.4)."""
 from __future__ import annotations
 
+import hashlib
 from datetime import datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
@@ -36,6 +37,15 @@ MATCH_MODES = ("keywords", "any")
 RULE_STATUSES = ("draft", "active", "paused")
 RUN_STEPS = ("comment_reply", "opening_dm", "follow_gate", "email", "final_dm", "ai_reply", "done")
 RUN_STATUSES = ("sent", "queued", "failed", "skipped_window", "skipped_limit")
+
+
+def mid_key(mid: str | None) -> str | None:
+    """Instagram message ids can be ~170 chars; messages.ig_message_id is VARCHAR(128).
+    Long ids are stored as a stable hash, so de-duplication still works."""
+    if not mid:
+        return None
+    mid = str(mid)
+    return mid if len(mid) <= 128 else "h:" + hashlib.sha256(mid.encode()).hexdigest()
 
 
 class Contact(Base):
@@ -146,7 +156,8 @@ class BotRun(Base):
     status: Mapped[str] = mapped_column(Enum(*RUN_STATUSES, name="run_status"))
     error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+    # set explicitly by the engine (local time); no ORM onupdate, it would overwrite an unchanged value
+    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
 class AiSettings(Base):

@@ -8,6 +8,7 @@ Args: page path (no leading slash), viewport width. Options:
     --clip Y0-Y1[,Y0-Y1]  only these vertical slices (saves image size)
     --js CODE             run before the shot (repeatable; result is printed)
     --port 8011           app port
+    --height 900          viewport height
     --out DIR             where PNGs go (default: %TEMP%/creatorly-shots)
 Edge is started once (debug port 9333) and reused; stop it when done.
 """
@@ -75,7 +76,7 @@ async def run(a: argparse.Namespace) -> None:
 
         await cmd("Runtime.enable")
         mobile = a.width < 768
-        await cmd("Emulation.setDeviceMetricsOverride", width=a.width, height=900, deviceScaleFactor=1, mobile=mobile)
+        await cmd("Emulation.setDeviceMetricsOverride", width=a.width, height=a.height, deviceScaleFactor=1, mobile=mobile)
         await cmd("Page.navigate", url=f"http://127.0.0.1:{a.port}/{a.page.lstrip('/')}")
         await asyncio.sleep(1.8)
         for code in a.js:
@@ -107,6 +108,7 @@ def main() -> None:
     p.add_argument("--clip")
     p.add_argument("--js", action="append", default=[])
     p.add_argument("--port", type=int, default=8011)
+    p.add_argument("--height", type=int, default=900, help="viewport height")
     p.add_argument("--out", default=os.path.join(tempfile.gettempdir(), "creatorly-shots"))
     asyncio.run(run(p.parse_args()))
 

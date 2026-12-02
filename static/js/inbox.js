@@ -7,6 +7,7 @@
   const listEl = $("#cv-list");
   const chatEl = $("#chat");
   const POLL_MS = 10000;
+  const AI = ib.dataset.ai === "1"; // AI suggestions are «Շուտով» until switched on
   const WARN_HOURS = 3;
   const CATS = { collab: "Համագործակցություն", question: "Հարց", feedback: "Կարծիք", other: "Այլ" };
   const MONTHS = ["Հունվ", "Փետր", "Մարտ", "Ապր", "Մայիս", "Հունիս", "Հուլիս", "Օգոստ", "Սեպտ", "Հոկտ", "Նոյ", "Դեկտ"];
@@ -68,8 +69,8 @@
     if (!parts.length) return "?";
     return (parts.length > 1 ? parts[0][0] + parts[1][0] : parts[0].slice(0, 2)).toUpperCase();
   };
-  const avatar = (c) => `<span class="av av-${(c.id % 7) + 1}" aria-hidden="true">${
-    c.avatar_url ? `<img onerror="this.remove()" src="${esc(c.avatar_url)}" alt="" loading="lazy">` : esc(initials(c.name))}</span>`;
+  const avatar = (c) => `<span class="av av-${(c.id % 7) + 1}" aria-hidden="true">${esc(initials(c.name))}${
+    c.avatar_url ? `<img onerror="this.remove()" src="${esc(c.avatar_url)}" alt="" loading="lazy">` : ""}</span>`;
   const tag = (cat) => `<span class="tag tag-${cat}">${CATS[cat] || CATS.other}</span>`;
 
   const parse = (iso) => new Date(iso); // naive server times are read as local time
@@ -267,7 +268,7 @@
       applyPage(d);
       renderChat(true);
       markRead();
-      loadSuggestions(id);
+      if (AI) loadSuggestions(id);
     } catch (err) {
       if (seq !== convSeq) return;
       chatEl.innerHTML = `<div class="ib-empty"><p>${esc(err.status === 404 ? "Զրույցը չի գտնվել" : err.message)}</p>
@@ -407,9 +408,10 @@
     const closed = windowLeftMs() <= 0;
     const chips = state.suggestions.map((s, i) => `<button type="button" class="ai-chip" data-act="sugg" data-i="${i}">${esc(s)}</button>`).join("");
     return `<footer class="ch-foot">
-      <div class="ai-row"><span class="ai-label">${svg("spark")}AI առաջարկ</span><span id="timer">${timerHtml()}</span></div>
+      <div class="ai-row"><span class="ai-label${AI ? "" : " is-off"}">${svg("spark")}AI առաջարկ${AI ? "" : '<span class="soon">Շուտով</span>'}</span><span id="timer">${timerHtml()}</span></div>
       ${closed ? '<p class="closed-note">24 ժամն անցել է․ կարող ես պատասխանել, երբ մարդը նորից գրի</p>'
-        : `<div class="ai-chips" id="ai-chips">${chips}</div>`}
+        : AI ? `<div class="ai-chips" id="ai-chips">${chips}</div>`
+        : '<p class="ai-off-note">AI-ի պատասխանի առաջարկները ժամանակավորապես հասանելի չեն</p>'}
       <form class="compose" id="compose">
         <textarea id="reply" rows="1" maxlength="1000" placeholder="Գրել պատասխան…" aria-label="Պատասխան" ${closed ? "disabled" : ""}></textarea>
         <button class="btn btn-primary" type="submit" id="send" disabled aria-label="Ուղարկել">${svg("send")}<span>Ուղարկել</span></button>

@@ -28,6 +28,7 @@ def _page_context(account: IgAccount | None, active: str) -> dict:
         "account": account,
         "user_name": account.user.name if account else None,
         "ig_configured": settings.instagram_configured,
+        "ai_available": settings.ai_features,
         "ig_connected": account is not None and not account.ig_user_id.startswith("demo_"),
     }
 

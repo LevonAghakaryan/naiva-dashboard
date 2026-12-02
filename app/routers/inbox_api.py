@@ -16,6 +16,7 @@ from app.schemas.inbox import (
     SummaryOut,
 )
 from app.services.inbox_service import InboxService
+from core.config import settings
 
 router = APIRouter(prefix="/api/inbox", tags=["inbox"])
 
@@ -49,6 +50,8 @@ def mark_read(conv_id: int, svc: InboxService = Depends(get_inbox_service)):
 
 @router.get("/conversations/{conv_id}/ai-suggestions", response_model=SuggestionsOut)
 def suggestions(conv_id: int, svc: InboxService = Depends(get_inbox_service)):
+    if not settings.ai_features:  # AI is «Շուտով» for now
+        return SuggestionsOut(items=[])
     return SuggestionsOut(items=svc.suggestions(conv_id))
 
 
