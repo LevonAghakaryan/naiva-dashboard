@@ -9,8 +9,6 @@
   const POLL_MS = 10000;
   const AI = ib.dataset.ai === "1"; // AI suggestions are «Շուտով» until switched on
   const WARN_HOURS = 3;
-  const PHONE = window.matchMedia("(max-width: 767px)");
-  const CATS = { collab: "Համագործակցություն", question: "Հարց", feedback: "Կարծիք", other: "Այլ" };
   const MONTHS = ["Հունվ", "Փետր", "Մարտ", "Ապր", "Մայիս", "Հունիս", "Հուլիս", "Օգոստ", "Սեպտ", "Հոկտ", "Նոյ", "Դեկտ"];
 
   const ICON = {
@@ -71,7 +69,6 @@
   };
   const avatar = (c) => `<span class="av av-${(c.id % 7) + 1}" aria-hidden="true">${esc(initials(c.name))}${
     c.avatar_url ? `<img onerror="this.remove()" src="${esc(c.avatar_url)}" alt="" loading="lazy">` : ""}</span>`;
-  const tag = (cat) => `<span class="tag tag-${cat}">${CATS[cat] || CATS.other}</span>`;
 
   const parse = (iso) => new Date(iso); // naive server times are read as local time
   const pad = (n) => String(n).padStart(2, "0");
@@ -158,8 +155,8 @@
         <span class="cv-top"><span class="cv-name ell">${esc(it.contact.name)}</span>${it.is_important ? '<span class="cv-star" aria-label="Կարևոր">★</span>' : ""}
           <span class="cv-time">${listTime(it.last_message_at)}</span></span>
         <span class="cv-prev ell">${esc(it.preview)}</span>
-        <span class="cv-tags">${it.category !== "other" ? tag(it.category) : ""}${note}
-          ${it.unread_count ? `<span class="cv-badge" aria-hidden="true">${it.unread_count}</span>` : ""}</span>
+        ${note || it.unread_count ? `<span class="cv-tags">${note}${it.unread_count
+          ? `<span class="cv-badge" aria-hidden="true">${it.unread_count}</span>` : ""}</span>` : ""}
       </span></button></li>`;
   }
 
@@ -320,8 +317,7 @@
       ${avatar(ct)}
       <div class="ch-who">
         <div class="ch-name-row"><span class="ch-name ell">${esc(ct.name)}</span>
-          <span class="ch-cat"><button type="button" class="tag tag-${c.category}" data-act="cat" aria-haspopup="menu" aria-expanded="false"
-            aria-label="Կատեգորիա՝ ${CATS[c.category]}։ Փոխել">${CATS[c.category]}</button></span></div>
+          <button type="button" class="ch-star-mini" data-act="star" aria-pressed="${c.is_important}" aria-label="Նշել որպես կարևոր">${svg("star")}</button></div>
         <div class="ch-sub ell">${esc(sub)}</div>
       </div>
       <div class="ch-actions">
@@ -539,11 +535,6 @@
         c.bot_paused ? "Բոտը միացված է այս զրույցում" : "Բոտը և AI-ն կանգնեցված են այս զրույցում");
       case "star": return patch({ is_important: !c.is_important });
       case "deal": return openFinance();
-      case "cat": return openMenu(b, [...Object.keys(CATS).map((k) => ({
-        label: CATS[k], checked: c.category === k, run: () => k !== c.category && patch({ category: k }) })),
-        // phone: the header has no star button, «կարևոր» lives here
-        ...(PHONE.matches ? [{ label: c.is_important ? "★ Հանել կարևորներից" : "☆ Նշել որպես կարևոր",
-          run: () => patch({ is_important: !c.is_important }) }] : [])]);
       case "rule": {
         const id = Number(b.dataset.rule);
         setTab("bots", true);

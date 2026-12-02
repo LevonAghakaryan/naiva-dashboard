@@ -93,11 +93,6 @@
 .cv-sk .skeleton.av { width: 44px; height: 44px; border-radius: 50%; }
 
 /* category tags */
-.tag { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; flex: none; }
-.tag-collab { background: var(--c-eef4ff); color: var(--c-1d4ed8); }
-.tag-question { background: var(--up-bg); color: var(--up); }
-.tag-feedback { background: var(--c-fdf2f8); color: var(--c-be185d); }
-.tag-other { background: var(--c-f1f5f9); color: var(--c-475569); }
 
 /* avatars: photo or initials in a colored circle */
 .av {
@@ -122,9 +117,7 @@
 .ch-name-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .ch-name { font-weight: 700; font-size: 16px; }
 .ch-sub { color: var(--muted); font-size: 12.5px; }
-.ch-cat { position: relative; }
-.ch-cat > button { border: 0; cursor: pointer; }
-.ch-cat > button:hover { filter: brightness(.97); }
+.ch-star-mini { display: none; } /* phone only: «կարևոր» next to the name */
 .ch-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .ch-bot { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; }
 .ch-star { width: 44px; height: 44px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card); cursor: pointer; display: grid; place-items: center; color: var(--muted); }
@@ -290,13 +283,19 @@
   .ch-back { display: grid; width: 44px; height: 44px; margin-left: -8px; }
   .ch-head { padding: 8px 12px; gap: 8px; }
   .ch-head .av { width: 40px; height: 40px; font-size: 14px; }
-  .ch-sub { display: none; }
-  .ch-name-row { flex-direction: column; align-items: flex-start; gap: 3px; }
-  .ch-name { font-size: 15px; max-width: 100%; }
-  .ch-cat { max-width: 100%; }
-  .ch-cat > .tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: block; line-height: 22px; }
+  .ch-sub { font-size: 13px; }
+  .ch-name-row { gap: 2px; }
+  .ch-name { font-size: 15px; }
   .ch-star { display: none; }
-  /* phone: «Ֆինանսներ» is a green wallet button in place of «⋯» («կարևոր» moved into the category menu) */
+  .ch-star-mini {
+    display: grid; place-items: center; flex: none; position: relative; width: 26px; height: 26px; padding: 0;
+    border: 0; background: none; color: var(--muted); cursor: pointer;
+  }
+  .ch-star-mini svg { width: 17px; height: 17px; }
+  .ch-star-mini[aria-pressed="true"] { color: var(--amber); }
+  .ch-star-mini[aria-pressed="true"] svg { fill: currentColor; }
+  .ch-star-mini::before { content: ""; position: absolute; inset: -9px; } /* 44px tap target */
+  /* phone: «Ֆինանսներ» is a green wallet button in place of «⋯» */
   .ch-deal { width: 44px; min-height: 44px; padding: 0; justify-content: center; flex: none;
     background: var(--inc-tag); border-color: transparent; color: var(--inc); }
   .ch-deal svg { width: 20px; height: 20px; }
@@ -312,12 +311,9 @@
   .compose textarea { font-size: 16px; } /* no zoom on iOS */
   /* phone: every tap target ≥ 44px, no text under 14px (§5) */
   .chip { min-height: 44px; }
-  .ch-cat > button { position: relative; }
-  .ch-cat > button::before { content: ""; position: absolute; inset: -11px -4px; }
   .ai-chip { min-height: 44px; }
-  .ib-sub, .chip, .cv-prev, .cv-time, .cv-note, .cv-star, .tag, .cv-badge, .ch-bot, .day, .meta, .file-sub,
+  .ib-sub, .chip, .cv-prev, .cv-time, .cv-note, .cv-star, .cv-badge, .ch-bot, .day, .meta, .file-sub,
   .ai-label, .timer, .ai-chip, .closed-note { font-size: 14px; }
-  .tag { height: 24px; }
   .cv-badge { min-width: 24px; height: 24px; }
 }
 
