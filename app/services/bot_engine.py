@@ -28,6 +28,7 @@ from core.config import settings
 log = logging.getLogger(__name__)
 
 WINDOW = timedelta(hours=24)
+ECHO_WINDOW = timedelta(seconds=15)  # our send ↔ Instagram's echo of it
 PRIVATE_REPLY_DAYS = 7
 REPEAT_CLICK = timedelta(minutes=10)  # taps on a button right after the link was sent are ignored
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
@@ -308,6 +309,8 @@ class BotEngine:
             if not igsid:
                 return
             conv = self._conversation(acc, self._contact(acc, igsid))
+            if self._is_echo_of_ours(conv, msg, at):
+                return
             self.repo.add(Message(conversation_id=conv.id, ig_message_id=mid_key(mid), direction="out", sender="user",
                                   message_type="text", body=msg.get("text"), sent_at=at))
             conv.last_message_at = at
@@ -340,6 +343,16 @@ class BotEngine:
         if rule is not None:
             self._start_dm_rule(acc, rule, contact, conv)
         # else: AI reply (Phase 6)
+
+    def _is_echo_of_ours(self, conv: Conversation, msg: dict, at: datetime) -> bool:
+        """Instagram echoes every message the account sends, ours too, with a different mid than the send API
+        returned. An echo matching something we stored a few seconds around it is that message, not a new one:
+        the same text, or — for a template / attachment echo without text — any non-text message we sent."""
+        ours = self.repo.outgoing_between(conv.id, at - ECHO_WINDOW, at + ECHO_WINDOW)
+        text = (msg.get("text") or "").strip()
+        if text:
+            return any((m.body or "").strip() == text for m in ours)
+        return any(m.message_type != "text" for m in ours)
 
     def _pick_dm_rule(self, acc: IgAccount, text: str, story: dict | None) -> BotRule | None:
         if story:

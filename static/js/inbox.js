@@ -30,7 +30,7 @@
   const url = new URL(location.href);
   const state = {
     tab: url.searchParams.get("tab") === "bots" ? "bots" : "inbox",
-    filter: url.searchParams.get("f") || "all",
+    filter: ["unread", "automation"].includes(url.searchParams.get("f")) ? url.searchParams.get("f") : "all",
     q: url.searchParams.get("q") || "",
     items: [], next: null, loadingList: false, listError: false,
     convId: Number(url.searchParams.get("c")) || null,
@@ -134,7 +134,7 @@
       const s = await api("/api/inbox/summary");
       state.hasConversations = s.has_conversations;
       $("#ib-sub").textContent = `${s.unread} չկարդացած · բոտերը այսօր պատասխանել են ${s.auto_replies_today} նամակի`;
-      $("#f-unread").textContent = s.unread ? ` · ${s.unread}` : "";
+      $("#f-unread").textContent = s.unread ? String(s.unread) : "";
       window.setInboxBadge && window.setInboxBadge(s.unread);
     } catch { /* subtitle stays empty */ }
   }
@@ -360,7 +360,8 @@
     if (m.type === "image" && m.attachment_url) {
       return `<button type="button" class="img-msg" data-act="zoom" data-src="${esc(m.attachment_url)}" aria-label="Մեծացնել նկարը"><img onerror="this.remove()" src="${esc(m.attachment_url)}" alt="" loading="lazy"></button>`;
     }
-    const text = `<div class="bub">${esc(m.body || "")}</div>`;
+    // A message Instagram sends without text (like, sticker, reaction…) — never an empty bubble.
+    const text = m.body ? `<div class="bub">${esc(m.body)}</div>` : '<div class="bub is-empty">Չաջակցվող հաղորդագրություն</div>';
     if (m.type === "buttons" && Array.isArray(p.buttons) && p.buttons.length) {
       return `<div class="bub-btns">${text}${p.buttons.map((b) =>
         `<span class="bb">${b.type === "web_url" ? svg("link") : ""}${esc(b.title)}</span>`).join("")}</div>`;
@@ -377,7 +378,11 @@
       const next = state.messages[state.messages.indexOf(m) + 1];
       const groupEnd = !next || next.sender !== m.sender || next.direction !== m.direction
         || parse(next.sent_at) - d > 5 * 60000 || dayKey(parse(next.sent_at)) !== k;
-      out += `<div class="msg ${m.direction}${prev && prev.sender === m.sender ? " same" : ""}">${bodyHtml(m)}
+      // Incoming: like Instagram, the person's small photo next to the last message of a group.
+      const body = m.direction === "in"
+        ? `<div class="m-row">${groupEnd ? avatar(state.detail.contact) : '<span class="m-av-sp"></span>'}${bodyHtml(m)}</div>`
+        : bodyHtml(m);
+      out += `<div class="msg ${m.direction}${prev && prev.sender === m.sender ? " same" : ""}">${body}
         ${groupEnd ? `<span class="meta">${senderLabel(m)}${hm(d)}</span>` : ""}</div>`;
       prev = m;
     }

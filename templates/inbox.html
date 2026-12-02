@@ -39,12 +39,9 @@
         <input type="search" id="q" placeholder="Որոնել անուն կամ տեքստ…" aria-label="Որոնել անուն կամ տեքստ" autocomplete="off">
       </div>
       <div class="ib-filters" id="filters" role="group" aria-label="Ֆիլտրեր">
-        <button type="button" class="chip" data-f="all" aria-pressed="true">Բոլորը</button>
-        <button type="button" class="chip" data-f="unread" aria-pressed="false">Չկարդացած<span id="f-unread"></span></button>
-        <button type="button" class="chip" data-f="collab" aria-pressed="false">Համագործակցություն</button>
-        <button type="button" class="chip" data-f="question" aria-pressed="false">Հարցեր</button>
-        <button type="button" class="chip" data-f="feedback" aria-pressed="false">Կարծիքներ</button>
-        <button type="button" class="chip" data-f="automation" aria-pressed="false">Ավտոմատացումից</button>
+        <button type="button" data-f="all" aria-pressed="true">Բոլորը</button>
+        <button type="button" data-f="unread" aria-pressed="false">Չկարդացած<span class="f-cnt" id="f-unread"></span></button>
+        <button type="button" data-f="automation" aria-pressed="false">Ավտոմատացումից</button>
       </div>
       <ul class="cv-list" id="cv-list" aria-live="polite"></ul>
       <div class="cv-more" id="cv-more" aria-hidden="true"></div>

@@ -223,6 +223,30 @@ def test_echo_is_stored_once(env):
     assert len(out) == 1 and out[0].sender == "user" and out[0].direction == "out"
 
 
+def test_echo_of_our_own_send_is_not_a_new_message(env):
+    """Instagram echoes the bot's sends with another mid: no duplicate text, no empty «Դու» bubble."""
+    import time
+    post(env, comment(env, "c1", "գայդ"))  # the automation answers with a button DM
+    run_worker(env)
+    conv = env.db.scalar(select(Conversation).join(Contact).where(Contact.ig_scoped_id == "u1"))
+    ours = env.db.scalars(select(Message).where(Message.conversation_id == conv.id, Message.sender == "bot")).all()
+    assert ours
+    now_ms = int(time.time() * 1000)
+
+    def echo(mid, **msg):
+        return {"object": "instagram", "entry": [{"id": ACC, "time": 1, "messaging": [{
+            "sender": {"id": ACC}, "recipient": {"id": "u1"}, "timestamp": now_ms,
+            "message": {"mid": mid, "is_echo": True, **msg}}]}]}
+
+    for i, m in enumerate(ours):
+        post(env, echo(f"echo{i}", **({"text": m.body} if m.message_type == "text" else
+                                      {"attachments": [{"type": "template", "payload": {}}]})))
+    post(env, echo("phone1", text="Գրում եմ հեռախոսից"))  # really typed in the Instagram app
+    run_worker(env)
+    user = env.db.scalars(select(Message).where(Message.conversation_id == conv.id, Message.sender == "user")).all()
+    assert [m.body for m in user] == ["Գրում եմ հեռախոսից"]
+
+
 def test_real_length_message_ids_and_repeated_taps(env):
     long_mid = "aWdfZAG1faXRlbToxOklHTWVzc2FnZAUlEOjE3ODQx" * 4  # Instagram mids are ~170 chars
     post(env, comment(env, "c1", "գայդ"))

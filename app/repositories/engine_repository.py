@@ -62,6 +62,11 @@ class EngineRepository:
         return self.db.scalar(select(Conversation).where(
             Conversation.ig_account_id == account_id, Conversation.contact_id == contact_id))
 
+    def outgoing_between(self, conv_id: int, start: datetime, end: datetime) -> list[Message]:
+        """Messages we sent (bot / inbox) in a time window — to recognize Instagram's echo of them."""
+        return list(self.db.scalars(select(Message).where(
+            Message.conversation_id == conv_id, Message.direction == "out", Message.sent_at.between(start, end))))
+
     def message_exists(self, ig_message_id: str) -> bool:
         return self.db.scalar(select(Message.id).where(Message.ig_message_id == ig_message_id)) is not None
 
