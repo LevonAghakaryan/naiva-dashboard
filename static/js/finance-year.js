@@ -8,8 +8,8 @@
   const ML = ["Հնվ", "Փտր", "Մրտ", "Ապր", "Մյս", "Հնս", "Հլս", "Օգս", "Սեպ", "Հոկ", "Նոյ", "Դեկ"];
   const MF = ["Հունվար", "Փետրվար", "Մարտ", "Ապրիլ", "Մայիս", "Հունիս", "Հուլիս", "Օգոստոս", "Սեպտեմբեր", "Հոկտեմբեր", "Նոյեմբեր", "Դեկտեմբեր"];
   const INC_COLORS = ["#16A34A", "#22C55E", "#4ADE80", "#86EFAC", "#BBF7D0"];
-  const EXP_COLORS = ["#EF4444", "#F87171", "#FB923C", "#FBBF24", "#CBD5E1", "var(--c-e2e8f0)"];
-  const AV = [["var(--c-dbeafe)", "var(--c-1e40af)"], ["var(--c-dcfce7)", "var(--c-166534)"], ["var(--c-fce7f3)", "var(--c-9d174d)"], ["var(--c-fef3c7)", "var(--c-92400e)"], ["var(--c-ede9fe)", "var(--c-5b21b6)"]];
+  const EXP_COLORS = ["#EF4444", "#F87171", "#FB923C", "#FBBF24", "var(--muted)", "var(--c-e2e8f0)"];
+  const AV = [["var(--c-dbeafe)", "var(--c-1e40af)"], ["var(--inc-tag)", "var(--c-166534)"], ["var(--c-fce7f3)", "var(--c-9d174d)"], ["var(--c-fef3c7)", "var(--c-92400e)"], ["var(--c-ede9fe)", "var(--c-5b21b6)"]];
   const esc = fmt.escape;
   const full = (n) => (n < 0 ? "−" : "") + "֏" + Math.abs(Math.round(n)).toLocaleString("en-US");
   const kfmt = (n) => (n < 0 ? "−" : "") + (Math.abs(n) >= 1e6 ? "֏" + (Math.abs(n) / 1e6).toFixed(2) + "M" : "֏" + Math.round(Math.abs(n) / 1000) + "K");
@@ -104,15 +104,15 @@ ${body}
 
     // 1. KPI
     const dl = (g, inv) => g === null
-      ? { d: pd ? "համեմատություն չկա" : "առաջին տարին", st: "font-size:12px;font-weight:600;color:#94A3B8;white-space:nowrap" }
-      : { d: (g >= 0 ? "▲ " : "▼ ") + Math.abs(g) + "% նախորդ տարվանից", st: "font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:" + ((g >= 0) !== !!inv ? "#047857" : "#B42318") };
+      ? { d: pd ? "համեմատություն չկա" : "առաջին տարին", st: "font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap" }
+      : { d: (g >= 0 ? "▲ " : "▼ ") + Math.abs(g) + "% նախորդ տարվանից", st: "font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:" + ((g >= 0) !== !!inv ? "var(--inc)" : "var(--exp)") };
     const K = [
-      ["Ընդհանուր եկամուտ", kfmt(yInc), full(yInc), dl(gI), "var(--c-ecfdf5)"],
-      ["Ընդհանուր ծախս", kfmt(yExp), full(yExp), dl(gE, true), "var(--c-fef2f2)"],
-      ["Մաքուր շահույթ", kfmt(yNet), full(yNet), { d: yInc ? "Եկամտի " + pctOf(yNet, yInc) + "%-ը" : "—", st: "font-size:12px;font-weight:700;color:var(--c-1d4ed8);white-space:nowrap" }, "var(--c-eef4ff)"],
-      ["Միջին ամսական", kfmt(yInc / nM), full(yInc / nM), { d: nM + " ամսվա տվյալներով", st: "font-size:12px;font-weight:600;color:var(--c-5b6577);white-space:nowrap" }, "var(--c-f5f3ff)"],
+      ["Ընդհանուր եկամուտ", kfmt(yInc), full(yInc), dl(gI), "var(--inc-soft)"],
+      ["Ընդհանուր ծախս", kfmt(yExp), full(yExp), dl(gE, true), "var(--exp-soft)"],
+      ["Մաքուր շահույթ", kfmt(yNet), full(yNet), { d: yInc ? "Եկամտի " + pctOf(yNet, yInc) + "%-ը" : "—", st: "font-size:12px;font-weight:700;color:var(--c-1d4ed8);white-space:nowrap" }, "var(--accent-soft)"],
+      ["Միջին ամսական", kfmt(yInc / nM), full(yInc / nM), { d: nM + " ամսվա տվյալներով", st: "font-size:12px;font-weight:600;color:var(--c-5b6577);white-space:nowrap" }, "var(--violet-soft)"],
     ];
-    const kpiHtml = K.map(([l, v, t, x, c]) => `<div style="display:flex;flex-direction:column;gap:4px;padding:14px 16px;border-radius:16px;min-width:0;border:1px solid var(--c-e6e9ef);background:linear-gradient(150deg,${c} 0%,#FFFFFF 75%)"><span style="font-size:12px;font-weight:600;color:var(--c-5b6577);white-space:nowrap">${l}</span><span class="ykv" title="${t}">${v}</span><span style="${x.st}">${x.d}</span></div>`).join("");
+    const kpiHtml = K.map(([l, v, t, x, c]) => `<div style="display:flex;flex-direction:column;gap:4px;padding:14px 16px;border-radius:16px;min-width:0;border:1px solid var(--c-e6e9ef);background:linear-gradient(150deg,${c} 0%,var(--c-ffffff) 75%)"><span style="font-size:12px;font-weight:600;color:var(--c-5b6577);white-space:nowrap">${l}</span><span class="ykv" title="${t}">${v}</span><span style="${x.st}">${x.d}</span></div>`).join("");
 
     // 2. Stats
     const yMax = Math.max(...has.map((m) => m[0])), bestI = yd.findIndex((m) => m && m[0] === yMax);
@@ -121,10 +121,10 @@ ${body}
     const nTx = d.months.reduce((a, m) => a + (m ? m.count : 0), 0);
     const SI = (l, v, ic, bg, fg) => `<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:var(--c-ffffff);border:1px solid var(--c-e6e9ef);min-width:0"><span style="width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:none;background:${bg};color:${fg}">${ico(ic, 15)}</span><span style="display:flex;flex-direction:column;gap:1px;min-width:0"><span style="font-size:12px;color:var(--c-5b6577);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${l}</span><span style="font-size:15px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis">${v}</span></span></div>`;
     const statsHtml = [
-      SI("Լավագույն ամիս", mName(bestI) + " · " + kfmt(yMax), "M12 3l2.5 6 6.5.5-5 4.3 1.6 6.2L12 16.8 6.4 20l1.6-6.2-5-4.3L9.5 9z", "var(--c-dcfce7)", "var(--c-047857)"),
-      SI("Ամենացածր ամիս", mName(worstI) + " · " + kfmt(minI), "M3 7l6 6 4-4 8 8M15 17h6v-6", "var(--c-fee2e2)", "var(--c-b42318)"),
-      SI("Գործարքներ", nTx + " հատ", "M4 6h16M4 12h16M4 18h10", "#EEF4FF", "#1D4ED8"),
-      SI("Միջին համագործակցություն", d.collab_avg === null ? "—" : kfmt(d.collab_avg), "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6", "#F5F3FF", "#6D28D9"),
+      SI("Լավագույն ամիս", mName(bestI) + " · " + kfmt(yMax), "M12 3l2.5 6 6.5.5-5 4.3 1.6 6.2L12 16.8 6.4 20l1.6-6.2-5-4.3L9.5 9z", "var(--inc-tag)", "var(--inc)"),
+      SI("Ամենացածր ամիս", mName(worstI) + " · " + kfmt(minI), "M3 7l6 6 4-4 8 8M15 17h6v-6", "var(--exp-tag)", "var(--exp)"),
+      SI("Գործարքներ", nTx + " հատ", "M4 6h16M4 12h16M4 18h10", "var(--accent-soft)", "var(--accent)"),
+      SI("Միջին համագործակցություն", d.collab_avg === null ? "—" : kfmt(d.collab_avg), "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6", "var(--violet-soft)", "var(--violet)"),
     ].join("");
 
     // 3. Monthly chart (bars scale to the biggest income or expense of the year)
@@ -135,20 +135,20 @@ ${body}
       const ib = `display:block;width:42%;max-width:16px;border-radius:5px 5px 2px 2px;height:${(m ? (m[0] / scale) * 100 : 0).toFixed(1)}%;background:linear-gradient(180deg,#4ADE80,#16A34A)${best ? ";box-shadow:0 6px 14px rgba(22,163,74,.3)" : ""}`;
       const eb = `display:block;width:42%;max-width:16px;border-radius:5px 5px 2px 2px;height:${(m ? (m[1] / scale) * 100 : 0).toFixed(1)}%;background:linear-gradient(180deg,#FCA5A5,#EF4444)`;
       const tip = m ? `${MF[i]}. եկամուտ ${full(m[0])}, ծախս ${full(m[1])}` : `${MF[i]}. տվյալ չկա`;
-      return `<div title="${tip}" style="flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px"><span class="yval" style="${best ? "color:var(--c-047857);font-weight:800" : ""}">${v}</span><div style="display:flex;align-items:flex-end;gap:2px;width:100%;justify-content:center;height:calc(100% - 18px)"><span style="${ib}"></span><span style="${eb}"></span></div></div>`;
+      return `<div title="${tip}" style="flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px"><span class="yval" style="${best ? "color:var(--inc);font-weight:800" : ""}">${v}</span><div style="display:flex;align-items:flex-end;gap:2px;width:100%;justify-content:center;height:calc(100% - 18px)"><span style="${ib}"></span><span style="${eb}"></span></div></div>`;
     }).join("");
-    const labels = yd.map((m, i) => `<span style="flex:1 1 0;min-width:0;text-align:center;font-size:11px;white-space:nowrap;overflow:hidden;font-weight:${i === bestI ? 800 : 500};color:${m ? (i === bestI ? "#047857" : "var(--c-5b6577)") : "#CBD5E1"}">${ML[i]}</span>`).join("");
+    const labels = yd.map((m, i) => `<span style="flex:1 1 0;min-width:0;text-align:center;font-size:11px;white-space:nowrap;overflow:hidden;font-weight:${i === bestI ? 800 : 500};color:${m ? (i === bestI ? "var(--inc)" : "var(--c-5b6577)") : "var(--muted)"}">${ML[i]}</span>`).join("");
     const aria = `Եկամուտ և ծախս ըստ ամիսների ${yr}։ Ընդհանուր եկամուտ ${kfmt(yInc)}, ծախս ${kfmt(yExp)}`;
 
     // 4. Quarters
     const QN = [["Q1", "Հնվ–Մրտ", 0], ["Q2", "Ապր–Հնս", 3], ["Q3", "Հլս–Սեպ", 6], ["Q4", "Հոկ–Դեկ", 9]];
-    const QC = ["var(--c-eef4ff)", "var(--c-ecfdf5)", "var(--c-fff7ed)", "var(--c-f5f3ff)"];
+    const QC = ["var(--accent-soft)", "var(--inc-soft)", "var(--amber-soft)", "var(--violet-soft)"];
     const qv = QN.map(([l, mm, a]) => {
       const ms = yd.slice(a, a + 3).filter(Boolean);
       return { l, mm, i: ms.reduce((x, m) => x + m[0], 0), n: ms.reduce((x, m) => x + m[0] - m[1], 0), cur: isCur && curM >= a && curM < a + 3, empty: !ms.length };
     });
     const qMax = Math.max(...qv.map((x) => x.i)) || 1;
-    const qHtml = qv.map((x, k) => `<div style="display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:14px;min-width:0;background:linear-gradient(150deg,${QC[k]} 0%,#FFFFFF 80%);border:1px solid var(--c-eef1f5)"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span style="font-size:13px;font-weight:800">${x.l}</span><span style="font-size:11px;color:var(--c-5b6577);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${x.mm}${x.cur ? " · ընթացիկ" : ""}</span></div><span style="font-size:20px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums;${x.empty ? "color:#CBD5E1" : ""}">${x.empty ? "—" : kfmt(x.i)}</span><span style="font-size:12px;color:var(--c-1d4ed8);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Շահույթ՝ ${x.empty ? "—" : kfmt(x.n)}</span><span style="display:block;height:6px;border-radius:999px;background:rgba(15,23,42,.06);overflow:hidden"><span style="display:block;height:100%;border-radius:999px;width:${((x.i / qMax) * 100).toFixed(1)}%;background:linear-gradient(90deg,#4ADE80,#16A34A)"></span></span></div>`).join("");
+    const qHtml = qv.map((x, k) => `<div style="display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:14px;min-width:0;background:linear-gradient(150deg,${QC[k]} 0%,var(--c-ffffff) 80%);border:1px solid var(--c-eef1f5)"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span style="font-size:13px;font-weight:800">${x.l}</span><span style="font-size:11px;color:var(--c-5b6577);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${x.mm}${x.cur ? " · ընթացիկ" : ""}</span></div><span style="font-size:20px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums;${x.empty ? "color:var(--muted)" : ""}">${x.empty ? "—" : kfmt(x.i)}</span><span style="font-size:12px;color:var(--c-1d4ed8);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Շահույթ՝ ${x.empty ? "—" : kfmt(x.n)}</span><span style="display:block;height:6px;border-radius:999px;background:var(--c-eef1f5);overflow:hidden"><span style="display:block;height:100%;border-radius:999px;width:${((x.i / qMax) * 100).toFixed(1)}%;background:linear-gradient(90deg,#4ADE80,#16A34A)"></span></span></div>`).join("");
 
     // 5. Month by month
     const maxNet = Math.max(1, ...has.map((m) => m[0] - m[1]));
@@ -159,12 +159,12 @@ ${body}
       const ch = prev ? Math.round(((m[0] - prev) / prev) * 100) : null;
       const best = i === bestI;
       const st = best ? "background:linear-gradient(90deg,var(--c-f0fdf4),var(--c-ffffff))" : i % 2 ? "background:var(--c-fafbfd)" : "background:transparent";
-      const chSt = "font-size:12px;font-weight:700;white-space:nowrap;text-align:right;justify-self:end;padding:2px 8px;border-radius:999px;" + (ch === null ? "color:#94A3B8" : ch >= 0 ? "color:var(--c-047857);background:var(--c-dcfce7)" : "color:var(--c-b42318);background:var(--c-fee2e2)");
+      const chSt = "font-size:12px;font-weight:700;white-space:nowrap;text-align:right;justify-self:end;padding:2px 8px;border-radius:999px;" + (ch === null ? "color:var(--muted)" : ch >= 0 ? "color:var(--inc);background:var(--inc-tag)" : "color:var(--exp);background:var(--exp-tag)");
       const partial = isCur && i === curM ? `<span style="font-size:10px;font-weight:700;color:var(--c-5b6577);background:var(--c-eef1f5);padding:2px 6px;border-radius:999px;white-space:nowrap">ընթացիկ</span>` : "";
       return `<div class="yrow" style="${st}">
-<span class="yr-m" style="display:flex;align-items:center;gap:8px;min-width:0"><span style="width:8px;height:8px;border-radius:50%;flex:none;background:${best ? "#16A34A" : "#CBD5E1"}"></span><span style="font-size:14px;font-weight:700;white-space:nowrap">${MF[i]}</span>${best ? `<span style="font-size:10px;font-weight:800;color:var(--c-047857);background:var(--c-dcfce7);padding:2px 6px;border-radius:999px;white-space:nowrap">★ լավագույն</span>` : ""}${partial}</span>
-<span class="yr-i"><span class="yr-lb">Եկամուտ</span><span style="font-size:14px;font-weight:700;color:var(--c-047857);white-space:nowrap;font-variant-numeric:tabular-nums">${full(m[0])}</span></span>
-<span class="yr-e"><span class="yr-lb">Ծախս</span><span style="font-size:14px;font-weight:600;color:var(--c-b42318);white-space:nowrap;font-variant-numeric:tabular-nums">${full(m[1])}</span></span>
+<span class="yr-m" style="display:flex;align-items:center;gap:8px;min-width:0"><span style="width:8px;height:8px;border-radius:50%;flex:none;background:${best ? "#16A34A" : "var(--muted)"}"></span><span style="font-size:14px;font-weight:700;white-space:nowrap">${MF[i]}</span>${best ? `<span style="font-size:10px;font-weight:800;color:var(--inc);background:var(--inc-tag);padding:2px 6px;border-radius:999px;white-space:nowrap">★ լավագույն</span>` : ""}${partial}</span>
+<span class="yr-i"><span class="yr-lb">Եկամուտ</span><span style="font-size:14px;font-weight:700;color:var(--inc);white-space:nowrap;font-variant-numeric:tabular-nums">${full(m[0])}</span></span>
+<span class="yr-e"><span class="yr-lb">Ծախս</span><span style="font-size:14px;font-weight:600;color:var(--exp);white-space:nowrap;font-variant-numeric:tabular-nums">${full(m[1])}</span></span>
 <span class="yr-n"><span class="yr-lb">Շահույթ</span><span style="font-size:14px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums">${full(net)}</span></span>
 <span class="yr-b" aria-hidden="true" style="display:block;height:8px;border-radius:999px;background:var(--c-f1f5f9);overflow:hidden"><span style="display:block;height:100%;border-radius:999px;width:${((Math.max(0, net) / maxNet) * 100).toFixed(1)}%;background:linear-gradient(90deg,#93C5FD,#2563EB)"></span></span>
 <span class="yr-c" style="${chSt}">${ch === null ? "—" : (ch >= 0 ? "▲ " : "▼ ") + Math.abs(ch) + "%"}</span>
@@ -176,13 +176,13 @@ ${body}
       ? d.top_brands.map((b, i) => {
         const ini = b.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
         const [bg, fg] = AV[i % AV.length];
-        return `<div style="display:flex;align-items:center;gap:10px;min-width:0"><span style="width:36px;height:36px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:700;font-size:12px;background:${bg};color:${fg}">${esc(ini)}</span><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(b.name)}</span><span class="muted" style="font-size:12px;white-space:nowrap">${b.count} համագործակցություն</span></div><span style="font-size:14px;font-weight:700;color:var(--c-047857);white-space:nowrap;font-variant-numeric:tabular-nums">${kfmt(b.amount)}</span></div>`;
+        return `<div style="display:flex;align-items:center;gap:10px;min-width:0"><span style="width:36px;height:36px;border-radius:50%;flex:none;display:grid;place-items:center;font-weight:700;font-size:12px;background:${bg};color:${fg}">${esc(ini)}</span><div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(b.name)}</span><span class="muted" style="font-size:12px;white-space:nowrap">${b.count} համագործակցություն</span></div><span style="font-size:14px;font-weight:700;color:var(--inc);white-space:nowrap;font-variant-numeric:tabular-nums">${kfmt(b.amount)}</span></div>`;
       }).join("")
       : `<p class="muted" style="margin:0;font-size:13px">Այս տարի համագործակցությունների եկամուտ դեռ չկա։</p>`;
 
     // 7. Insights
     const insHtml = insights({ yr, isCur, curM, yd, idx, nM, yInc, yExp, yMax, bestI, gI, firstI, lastI, d }).map((i) => {
-      const tone = { g: "background:var(--c-dcfce7);color:var(--c-047857)", b: "background:var(--c-dbeafe);color:var(--c-1d4ed8)", y: "background:var(--c-fef3c7);color:var(--c-b45309)", r: "background:var(--c-fee2e2);color:var(--c-b42318)" }[i.tone];
+      const tone = { g: "background:var(--inc-tag);color:var(--inc)", b: "background:var(--c-dbeafe);color:var(--c-1d4ed8)", y: "background:var(--c-fef3c7);color:var(--c-b45309)", r: "background:var(--exp-tag);color:var(--exp)" }[i.tone];
       return `<div style="display:flex;gap:10px;align-items:flex-start"><span style="width:26px;height:26px;border-radius:8px;display:grid;place-items:center;flex:none;${tone}">${ico(i.ic, 13, 2.4)}</span><div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span style="font-size:14px;font-weight:700">${esc(i.t)}</span><span style="font-size:13px;color:var(--c-475569);line-height:1.5">${esc(i.d)}</span></div></div>`;
     }).join("");
 
@@ -211,8 +211,8 @@ ${body}
 <div style="display:flex;flex-direction:column;gap:4px">${rows}</div>
 <div class="yrow" style="border-top:1px solid var(--c-e2e8f0);padding-top:12px;margin-top:4px;background:transparent">
 <span class="yr-m" style="font-size:14px;font-weight:800">Ընդամենը</span>
-<span class="yr-i"><span class="yr-lb">Եկամուտ</span><span style="font-size:15px;font-weight:800;color:var(--c-047857);white-space:nowrap;font-variant-numeric:tabular-nums">${full(yInc)}</span></span>
-<span class="yr-e"><span class="yr-lb">Ծախս</span><span style="font-size:15px;font-weight:800;color:var(--c-b42318);white-space:nowrap;font-variant-numeric:tabular-nums">${full(yExp)}</span></span>
+<span class="yr-i"><span class="yr-lb">Եկամուտ</span><span style="font-size:15px;font-weight:800;color:var(--inc);white-space:nowrap;font-variant-numeric:tabular-nums">${full(yInc)}</span></span>
+<span class="yr-e"><span class="yr-lb">Ծախս</span><span style="font-size:15px;font-weight:800;color:var(--exp);white-space:nowrap;font-variant-numeric:tabular-nums">${full(yExp)}</span></span>
 <span class="yr-n"><span class="yr-lb">Շահույթ</span><span style="font-size:15px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums">${full(yNet)}</span></span>
 <span class="yr-b"></span><span class="yr-c"></span>
 </div>
@@ -225,7 +225,7 @@ ${body}
 
 <div class="y2">
 <section class="ycard"><h3 class="yh">Լավագույն համագործակցությունները</h3>${topHtml}</section>
-<section class="ycard" style="background:linear-gradient(150deg,var(--c-f5f3ff) 0%,var(--c-ffffff) 70%);border-color:var(--c-e9e5ff)"><div style="display:flex;align-items:center;gap:8px"><span style="width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#A78BFA,#6D28D9);display:grid;place-items:center;flex:none">${ico("M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z", 14, 2.2, "var(--c-ffffff)")}</span><h3 class="yh">Վերլուծություն</h3></div>${insHtml}</section>
+<section class="ycard" style="background:linear-gradient(150deg,var(--violet-soft) 0%,var(--c-ffffff) 70%);border-color:var(--c-e9e5ff)"><div style="display:flex;align-items:center;gap:8px"><span style="width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,#A78BFA,#6D28D9);display:grid;place-items:center;flex:none">${ico("M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z", 14, 2.2, "var(--c-ffffff)")}</span><h3 class="yh">Վերլուծություն</h3></div>${insHtml}</section>
 </div>
 
 <button type="button" class="y-btn y-noprint" data-y-pdf style="align-self:center">${ico("M12 4v11M7 10l5 5 5-5M5 20h14", 16)}Ներբեռնել PDF հաշվետվություն</button>`;

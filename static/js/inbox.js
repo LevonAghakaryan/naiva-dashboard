@@ -9,6 +9,7 @@
   const POLL_MS = 10000;
   const AI = ib.dataset.ai === "1"; // AI suggestions are «Շուտով» until switched on
   const WARN_HOURS = 3;
+  const PHONE = window.matchMedia("(max-width: 767px)");
   const CATS = { collab: "Համագործակցություն", question: "Հարց", feedback: "Կարծիք", other: "Այլ" };
   const MONTHS = ["Հունվ", "Փետր", "Մարտ", "Ապր", "Մայիս", "Հունիս", "Հուլիս", "Օգոստ", "Սեպտ", "Հոկտ", "Նոյ", "Դեկտ"];
 
@@ -16,7 +17,6 @@
     back: '<path d="M15 18l-6-6 6-6"/>',
     star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/>',
     wallet: '<rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20M6 15h4"/>',
-    more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
     send: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>',
     spark: '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -328,8 +328,7 @@
         <label class="ch-bot">Բոտ <button type="button" class="switch" role="switch" data-act="bot" aria-checked="${!c.bot_paused}"
           aria-label="Բոտ և AI պատասխաններ այս զրույցում"></button></label>
         <button type="button" class="ch-star" data-act="star" aria-pressed="${c.is_important}" aria-label="Նշել որպես կարևոր">${svg("star")}</button>
-        <button type="button" class="btn ch-deal" data-act="deal" aria-label="Ավելացնել Ֆինանսներում">${svg("wallet")}<span>Ֆինանսներ +</span></button>
-        <span class="ch-more"><button type="button" class="icon-btn" data-act="more" aria-haspopup="menu" aria-expanded="false" aria-label="Այլ գործողություններ">${svg("more")}</button></span>
+        <button type="button" class="btn ch-deal" data-act="deal" aria-haspopup="dialog" aria-label="Ֆինանսներ՝ եկամուտ, ծախս, սպասվող">${svg("wallet")}<span>Ֆինանսներ</span></button>
       </div>
     </header>`;
   }
@@ -488,11 +487,10 @@
     } catch (e) { toast(e.message); }
   }
 
-  async function createDeal() {
-    try {
-      const d = await api(`/api/inbox/conversations/${state.detail.id}/deal`, { method: "POST" });
-      toast(d.created ? `«${d.brand_name}» ավելացվեց Ֆինանսներում` : `«${d.brand_name}» արդեն կա Ֆինանսներում`);
-    } catch (e) { toast(e.message); }
+  /** «Ֆինանսներ»: this contact's income / expense / pending, added straight into /finance (chat-finance.js). */
+  function openFinance() {
+    const ct = state.detail.contact;
+    window.ChatFinance.open({ id: ct.id, name: ct.name, username: ct.username }, { toast });
   }
 
   function openMenu(anchor, items, right) {
@@ -535,13 +533,12 @@
       case "bot": return patch({ bot_paused: !c.bot_paused },
         c.bot_paused ? "Բոտը միացված է այս զրույցում" : "Բոտը և AI-ն կանգնեցված են այս զրույցում");
       case "star": return patch({ is_important: !c.is_important });
-      case "deal": return createDeal();
-      case "cat": return openMenu(b, Object.keys(CATS).map((k) => ({
-        label: CATS[k], checked: c.category === k, run: () => k !== c.category && patch({ category: k }) })));
-      case "more": return openMenu(b, [
-        { label: `${c.is_important ? "★ Հանել կարևորներից" : "☆ Նշել որպես կարևոր"}`, run: () => patch({ is_important: !c.is_important }) },
-        { label: "Ֆինանսներ +", run: createDeal },
-      ], true);
+      case "deal": return openFinance();
+      case "cat": return openMenu(b, [...Object.keys(CATS).map((k) => ({
+        label: CATS[k], checked: c.category === k, run: () => k !== c.category && patch({ category: k }) })),
+        // phone: the header has no star button, «կարևոր» lives here
+        ...(PHONE.matches ? [{ label: c.is_important ? "★ Հանել կարևորներից" : "☆ Նշել որպես կարևոր",
+          run: () => patch({ is_important: !c.is_important }) }] : [])]);
       case "rule": {
         const id = Number(b.dataset.rule);
         setTab("bots", true);

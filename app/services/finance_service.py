@@ -12,19 +12,22 @@ from collections import defaultdict
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
-from app.models import Category, Transaction
+from app.models import Category, Contact, Deal, Transaction
 from app.repositories.finance_repository import FinanceRepository
 from app.schemas.finance import (
     CalendarDay,
     CategoryIn,
     CategoryOut,
     CategoryShare,
+    ContactFinanceOut,
+    ContactTotals,
     FinancePageOut,
     MonthTotals,
     PendingOut,
     SummaryOut,
     TransactionIn,
     TransactionOut,
+    TxContactOut,
     BrandTotal,
     YearMonth,
     YearOut,
@@ -103,11 +106,25 @@ def _category_name(tx: Transaction) -> str:
     return tx.category.name if tx.category else OTHER[tx.type]
 
 
-def _tx_out(tx: Transaction) -> TransactionOut:
+def contact_name(ct: Contact) -> str:
+    return ct.name or (f"@{ct.username}" if ct.username else "Instagram")
+
+
+def _contact_out(ct: Contact, conversation_id: int | None) -> TxContactOut:
+    return TxContactOut(id=ct.id, name=contact_name(ct), username=ct.username, conversation_id=conversation_id)
+
+
+def _contact_id(tx: Transaction) -> int | None:
+    return tx.deal.contact_id if tx.deal else None
+
+
+def _tx_out(tx: Transaction, contacts: dict[int, TxContactOut] | None = None) -> TransactionOut:
+    cid = _contact_id(tx)
     return TransactionOut(
         id=tx.id, date=tx.occurred_at, title=tx.description or _category_name(tx),
         category_id=tx.category_id, category=_category_name(tx),
         amount=signed(tx), status=API_STATUS[tx.status],
+        contact=(contacts or {}).get(cid) if cid else None,
     )
 
 
@@ -131,6 +148,7 @@ class FinanceService:
         txs = self.repo.month_transactions(self.user_id, first, end)
         done = [t for t in txs if t.status == "paid"]
         pending = sorted((t for t in txs if t.status == "pending"), key=lambda t: (t.occurred_at, t.id))
+        contacts = self._contacts(txs)
 
         income = sum(signed(t) for t in done if t.type == "income")
         expense = -sum(signed(t) for t in done if t.type == "expense")
@@ -155,9 +173,9 @@ class FinanceService:
             month_label=f"{MONTHS_FULL[first.month - 1]} {first.year}",
             today=self.today,
             summary=summary,
-            transactions=[_tx_out(t) for t in done],
+            transactions=[_tx_out(t, contacts) for t in done],
             pending=PendingOut(income=pending_income, expense=pending_expense,
-                               items=[_tx_out(t) for t in pending]),
+                               items=[_tx_out(t, contacts) for t in pending]),
             calendar=self._calendar(first, end, done, pending),
             categories=self._category_counts(cats, done),
             monthly=self._monthly(first),
@@ -239,7 +257,7 @@ class FinanceService:
                 for m in range(1, 13)
             ]
 
-        collab = [t for t in done if t.type == "income" and (t.deal_id or _category_name(t) == COLLAB_CATEGORY)]
+        collab = [t for t in done if t.type == "income" and _category_name(t) == COLLAB_CATEGORY]
         brands: dict[str, list[int]] = defaultdict(lambda: [0, 0])
         for t in collab:
             name = t.deal.brand_name if t.deal else (t.description or COLLAB_CATEGORY).split(" · ")[0].strip()
@@ -273,14 +291,15 @@ class FinanceService:
         self._apply(tx, data)
         self.repo.add(tx)
         self.repo.commit()
-        return _tx_out(tx)
+        return self._one_out(tx)
 
     def update_transaction(self, tx_id: int, data: TransactionIn) -> TransactionOut:
-        """Edit any field of a done or pending transaction (type, amount, date, title, category, status)."""
+        """Edit any field of a done or pending transaction (type, amount, date, title, category, status).
+        A missing contact_id keeps the transaction's chat link."""
         tx = self._tx(tx_id)
         self._apply(tx, data)
         self.repo.commit()
-        return _tx_out(tx)
+        return self._one_out(tx)
 
     def _apply(self, tx: Transaction, data: TransactionIn) -> None:
         cats = self._categories()
@@ -299,13 +318,59 @@ class FinanceService:
         tx.description = (data.title or category.name)[:255]
         tx.status = DB_STATUS[data.status]
         tx.occurred_at = data.date
+        if data.contact_id is not None:
+            tx.deal = self._contact_deal(data.contact_id)
+
+    def _contact_deal(self, contact_id: int) -> Deal:
+        """Chat transactions hang on the contact's deal; it is created with the first one."""
+        ct = self.repo.get_contact(self.user_id, contact_id)
+        if ct is None:
+            raise FinanceNotFound("Զրուցակիցը չի գտնվել։")
+        deal = self.repo.contact_deal(self.user_id, ct.id)
+        if deal is None:
+            deal = Deal(user_id=self.user_id, contact_id=ct.id, brand_name=contact_name(ct)[:120], stage="negotiation")
+            self.repo.add(deal)
+        return deal
+
+    def _contacts(self, txs: list[Transaction]) -> dict[int, TxContactOut]:
+        ids = {cid for t in txs if (cid := _contact_id(t))}
+        return {cid: _contact_out(ct, conv_id) for cid, (ct, conv_id) in self.repo.contacts_with_conversation(ids).items()}
+
+    def _one_out(self, tx: Transaction) -> TransactionOut:
+        return _tx_out(tx, self._contacts([tx]))
+
+    # ---------- one chat contact (the inbox «Ֆինանսներ» modal) ----------
+
+    def contact_finance(self, contact_id: int) -> ContactFinanceOut:
+        ct = self.repo.get_contact(self.user_id, contact_id)
+        if ct is None:
+            raise FinanceNotFound("Զրուցակիցը չի գտնվել։")
+        cats = self._categories()
+        txs = self.repo.contact_transactions(self.user_id, ct.id)
+        contacts = self._contacts(txs) or {ct.id: _contact_out(ct, None)}
+        contact = contacts.get(ct.id) or _contact_out(ct, None)
+        done = [t for t in txs if t.status == "paid"]
+        pending = sorted((t for t in txs if t.status == "pending"), key=lambda t: (t.occurred_at, t.id))
+        return ContactFinanceOut(
+            contact=contact,
+            today=self.today,
+            totals=ContactTotals(
+                income=sum(signed(t) for t in done if t.type == "income"),
+                expense=-sum(signed(t) for t in done if t.type == "expense"),
+                pending_income=sum(signed(t) for t in pending if t.type == "income"),
+                pending_expense=sum(signed(t) for t in pending if t.type == "expense"),
+            ),
+            pending=[_tx_out(t, contacts) for t in pending],
+            transactions=[_tx_out(t, contacts) for t in done],
+            categories=[CategoryOut(id=c.id, name=c.name, type=c.type, is_system=is_system(c), count=0) for c in cats],
+        )
 
     def confirm_transaction(self, tx_id: int) -> TransactionOut:
         """«Ստացա» / «Վճարեցի»: pending → done, the date stays."""
         tx = self._tx(tx_id)
         tx.status = "paid"
         self.repo.commit()
-        return _tx_out(tx)
+        return self._one_out(tx)
 
     def delete_transaction(self, tx_id: int) -> None:
         self.repo.delete(self._tx(tx_id))

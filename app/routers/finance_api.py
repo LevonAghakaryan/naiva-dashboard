@@ -4,6 +4,7 @@ from app.dependencies import get_finance_service
 from app.schemas.finance import (
     CategoryIn,
     CategoryOut,
+    ContactFinanceOut,
     FinancePageOut,
     MonthStr,
     TransactionIn,
@@ -31,6 +32,12 @@ def year_summary(
 ):
     """Yearly summary: 12 months of done income / expense, the year before, categories, top brands."""
     return service.year(year)
+
+
+@router.get("/contacts/{contact_id}", response_model=ContactFinanceOut)
+def contact_finance(contact_id: int, service: FinanceService = Depends(get_finance_service)):
+    """One chat contact's money (the inbox «Ֆինանսներ» modal): totals, pending, done, categories."""
+    return service.contact_finance(contact_id)
 
 
 # ---------- transactions ----------

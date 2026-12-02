@@ -53,6 +53,9 @@
   const signedMoney = (n) => (n > 0 ? "+" : n < 0 ? "−" : "") + fmt.amd(Math.abs(n));
   const dayLabel = (iso) => fmt.dayMonth(iso);
   const typeOf = (amount) => (amount > 0 ? "income" : "expense");
+  // Added from an inbox chat («Ֆինանսներ» modal): shown as "@username" (or the name).
+  const who = (t) => (t.contact ? ` · ${t.contact.username ? "@" + t.contact.username : t.contact.name}` : "");
+  const contactId = (t) => (t.contact ? t.contact.id : null);
 
   function isoAdd(iso, days) {
     const [y, m, d] = iso.split("-").map(Number);
@@ -265,7 +268,7 @@
     const inc = t.amount > 0;
     return `<li><button type="button" class="tx ${inc ? "in" : "out"}" data-edit="${t.id}" aria-label="Խմբագրել՝ ${esc(t.title)}, ${signedMoney(t.amount)}">
       <span class="tx-ico">${svg(inc ? "in" : "out")}</span>
-      <span class="tx-main"><span class="tx-title">${esc(t.title)}</span><span class="tx-sub">${esc(t.category)} · ${dayLabel(t.date)}</span></span>
+      <span class="tx-main"><span class="tx-title">${esc(t.title)}</span><span class="tx-sub">${esc(t.category)} · ${dayLabel(t.date)}${esc(who(t))}</span></span>
       <span class="tx-amt">${signedMoney(t.amount)}</span></button></li>`;
   }
 
@@ -291,7 +294,7 @@
       <button type="button" class="pd-edit" data-edit="${t.id}" aria-label="Խմբագրել՝ ${esc(t.title)}, ${signedMoney(t.amount)}">
       <span class="pd-ico">${svg("clock")}</span>
       <span class="pd-main"><span class="pd-title">${esc(t.title)}</span>
-        <span class="pd-sub">${inc ? "Եկամուտ" : "Ծախս"} · ${dayLabel(t.date)}</span></span>
+        <span class="pd-sub">${inc ? "Եկամուտ" : "Ծախս"} · ${dayLabel(t.date)}${esc(who(t))}</span></span>
       <span class="pd-amt">${signedMoney(t.amount)}</span></button>
       <button type="button" class="pd-x" data-cancel="${t.id}" aria-label="Չեղարկել՝ ${esc(t.title)}">${svg("x")}</button>
       <button type="button" class="pd-ok" data-confirm="${t.id}" aria-label="Հաստատել՝ ${esc(t.title)}">${svg("check")}</button></li>`;
@@ -356,7 +359,7 @@
     try {
       await api("POST", "/api/finance/transactions", {
         type: typeOf(item.amount), amount: Math.abs(item.amount), date: item.date,
-        title: item.title, category_id: item.category_id, status: "pending",
+        title: item.title, category_id: item.category_id, status: "pending", contact_id: contactId(item),
       });
     } catch (e) { toast(e.message, true); }
     await load(state.month);
@@ -549,6 +552,13 @@
     renderMiniCal($(".mini-cal", root));
     const editing = !!add.edit;
     $("[data-edit-delete]", root).hidden = !editing;
+    const chat = $("[data-chat-link]", root);
+    const ct = editing && add.edit.contact;
+    chat.hidden = !(ct && ct.conversation_id);
+    if (ct && ct.conversation_id) {
+      chat.href = `/inbox?tab=inbox&c=${ct.conversation_id}`;
+      chat.lastElementChild.textContent = `Զրույցը՝ ${ct.username ? "@" + ct.username : ct.name}`;
+    }
 
     if (add.mobile) {
       const sheet = $("#sheet");
@@ -687,7 +697,7 @@
         try {
           await api("POST", "/api/finance/transactions", {
             type: typeOf(t.amount), amount: Math.abs(t.amount), date: t.date,
-            title: t.title, category_id: t.category_id, status: t.status,
+            title: t.title, category_id: t.category_id, status: t.status, contact_id: contactId(t),
           });
         } catch (e) { toast(e.message, true); }
         await load(state.month);

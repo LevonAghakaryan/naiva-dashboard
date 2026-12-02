@@ -11,7 +11,7 @@ from decimal import Decimal
 from sqlalchemy import extract, func, select, update
 from sqlalchemy.orm import Session, joinedload
 
-from app.models import Category, Transaction
+from app.models import Category, Contact, Conversation, Deal, IgAccount, Transaction
 
 
 class FinanceRepository:
@@ -24,7 +24,7 @@ class FinanceRepository:
         """All transactions (done + pending) in the range, newest first."""
         return list(self.db.scalars(
             select(Transaction)
-            .options(joinedload(Transaction.category))
+            .options(joinedload(Transaction.category), joinedload(Transaction.deal))
             .where(Transaction.user_id == user_id, Transaction.occurred_at.between(start, end))
             .order_by(Transaction.occurred_at.desc(), Transaction.created_at.desc(), Transaction.id.desc())
         ))
@@ -63,9 +63,44 @@ class FinanceRepository:
     def get_transaction(self, user_id: int, tx_id: int) -> Transaction | None:
         return self.db.scalar(
             select(Transaction)
-            .options(joinedload(Transaction.category))
+            .options(joinedload(Transaction.category), joinedload(Transaction.deal))
             .where(Transaction.id == tx_id, Transaction.user_id == user_id)
         )
+
+    # ---------- chat contacts (a transaction is linked to a contact through a deal) ----------
+
+    def get_contact(self, user_id: int, contact_id: int) -> Contact | None:
+        """A contact of one of the user's Instagram accounts."""
+        return self.db.scalar(
+            select(Contact).join(IgAccount, IgAccount.id == Contact.ig_account_id)
+            .where(Contact.id == contact_id, IgAccount.user_id == user_id)
+        )
+
+    def contact_deal(self, user_id: int, contact_id: int) -> Deal | None:
+        return self.db.scalar(
+            select(Deal).where(Deal.user_id == user_id, Deal.contact_id == contact_id).order_by(Deal.id.desc()).limit(1)
+        )
+
+    def contact_transactions(self, user_id: int, contact_id: int) -> list[Transaction]:
+        """Every transaction (done + pending) linked to the contact, newest first."""
+        deal_ids = select(Deal.id).where(Deal.user_id == user_id, Deal.contact_id == contact_id)
+        return list(self.db.scalars(
+            select(Transaction)
+            .options(joinedload(Transaction.category), joinedload(Transaction.deal))
+            .where(Transaction.user_id == user_id, Transaction.deal_id.in_(deal_ids))
+            .order_by(Transaction.occurred_at.desc(), Transaction.created_at.desc(), Transaction.id.desc())
+        ))
+
+    def contacts_with_conversation(self, contact_ids: set[int]) -> dict[int, tuple[Contact, int | None]]:
+        """contact id → (contact, its conversation id) for the finance list's «@username» link."""
+        if not contact_ids:
+            return {}
+        rows = self.db.execute(
+            select(Contact, Conversation.id)
+            .outerjoin(Conversation, Conversation.contact_id == Contact.id)
+            .where(Contact.id.in_(contact_ids))
+        ).all()
+        return {ct.id: (ct, conv_id) for ct, conv_id in rows}
 
     # ---------- categories ----------
 
@@ -95,7 +130,7 @@ class FinanceRepository:
 
     # ---------- writes ----------
 
-    def add(self, obj: Category | Transaction) -> None:
+    def add(self, obj: Category | Deal | Transaction) -> None:
         self.db.add(obj)
         self.db.flush()
 

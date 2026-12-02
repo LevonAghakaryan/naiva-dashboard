@@ -26,6 +26,28 @@
   --font: "Inter", "Noto Sans Armenian", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
+/* Money colors: finance page + the inbox chat's finance modal */
+:root {
+  --inc: var(--c-047857); --inc-bg: var(--c-f0fdf4); --inc-tag: var(--c-dcfce7); --inc-strong: var(--c-bbf7d0); --inc-soft: var(--c-ecfdf5);
+  --exp: var(--c-b42318); --exp-bg: var(--c-fef4f4); --exp-tag: var(--c-fee2e2); --exp-strong: var(--c-fecaca); --exp-soft: var(--c-fef2f2);
+  --wait-bg: var(--c-fffbeb); --wait-bg2: var(--c-fffdf5); --wait-border: #FDE68A; --wait-dot: #F59E0B; --wait-text: var(--c-92400e);
+  /* filled buttons/chips with white text; the pending counter and card glow */
+  --inc-solid: var(--inc); --exp-solid: var(--exp); --wait-chip: #FDE68A; --wait-glow: var(--c-fef3c7);
+  /* card tints of the yearly summary */
+  --violet: #6D28D9; --violet-soft: var(--c-f5f3ff); --amber-soft: var(--c-fff7ed);
+}
+/* Dark: soft tints instead of saturated blocks, muted fills under white text */
+[data-theme="dark"] {
+  --inc: #4CC38A; --inc-bg: rgba(76, 195, 138, .07); --inc-tag: rgba(76, 195, 138, .14);
+  --inc-strong: rgba(76, 195, 138, .30); --inc-soft: rgba(76, 195, 138, .08);
+  --exp: #F0857C; --exp-bg: rgba(240, 133, 124, .07); --exp-tag: rgba(240, 133, 124, .14);
+  --exp-strong: rgba(240, 133, 124, .30); --exp-soft: rgba(240, 133, 124, .08);
+  --wait-bg: rgba(242, 180, 92, .06); --wait-bg2: rgba(242, 180, 92, .04); --wait-border: rgba(242, 180, 92, .28);
+  --wait-dot: #F2B45C; --wait-text: #F2B45C;
+  --inc-solid: #1F8A5B; --exp-solid: #C2473F; --wait-chip: rgba(242, 180, 92, .22); --wait-glow: rgba(242, 180, 92, .08);
+  --violet: #A78BFA; --violet-soft: rgba(167, 139, 250, .10); --amber-soft: rgba(242, 180, 92, .08);
+}
+
 /* Dark mode: semantic vars (hex tokens live in theme.css, generated) */
 [data-theme="dark"] {
   --bg: #0B1120;

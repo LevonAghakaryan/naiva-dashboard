@@ -5,6 +5,7 @@
 {% block head %}
 <link rel="stylesheet" href="{{ asset('css/inbox.css') }}">
 <link rel="stylesheet" href="{{ asset('css/bots.css') }}">
+<link rel="stylesheet" href="{{ asset('css/chat-finance.css') }}">
 {% endblock %}
 
 {% block content %}
@@ -67,6 +68,7 @@
 
 {% block scripts %}
 {% if account %}<script src="{{ asset('js/bots.js') }}"></script>
+<script src="{{ asset('js/chat-finance.js') }}"></script>
 <script src="{{ asset('js/inbox.js') }}"></script>{% endif %}
 <script>
   /* tabs work even without an account */

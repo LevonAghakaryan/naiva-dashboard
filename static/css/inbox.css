@@ -115,8 +115,6 @@
 .ch-star svg { width: 19px; height: 19px; }
 .ch-star[aria-pressed="true"] { color: var(--amber); background: var(--amber-bg); border-color: var(--c-fef3c7); }
 .ch-star[aria-pressed="true"] svg { fill: currentColor; }
-.ch-more { display: none; position: relative; }
-.ch-more > button { width: 44px; height: 44px; }
 
 /* popover menus (category, ⋯) */
 .menu {
@@ -271,8 +269,13 @@
   .ch-name { font-size: 15px; max-width: 100%; }
   .ch-cat { max-width: 100%; }
   .ch-cat > .tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: block; line-height: 22px; }
-  .ch-star, .ch-deal { display: none; }
-  .ch-more { display: block; }
+  .ch-star { display: none; }
+  /* phone: «Ֆինանսներ» is a green wallet button in place of «⋯» («կարևոր» moved into the category menu) */
+  .ch-deal { width: 44px; min-height: 44px; padding: 0; justify-content: center; flex: none;
+    background: var(--inc-tag); border-color: transparent; color: var(--inc); }
+  .ch-deal svg { width: 20px; height: 20px; }
+  /* AI is «Շուտով»: no AI row on the phone, only the 24h timer */
+  .ai-label.is-off, .ai-off-note { display: none; }
   .ch-bot { gap: 6px; }
   .ch-scroll { padding: 12px; }
   .msg { max-width: 86%; }

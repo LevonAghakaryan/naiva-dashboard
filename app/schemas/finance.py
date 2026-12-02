@@ -31,6 +31,14 @@ class SummaryOut(BaseModel):
     forecast: int | None  # net + all pending amounts; None when nothing is pending
 
 
+class TxContactOut(BaseModel):
+    """The Instagram contact (chat) a transaction was added from."""
+    id: int
+    name: str
+    username: str | None
+    conversation_id: int | None  # opens /inbox?c=…
+
+
 class TransactionOut(BaseModel):
     id: int
     date: date
@@ -39,6 +47,7 @@ class TransactionOut(BaseModel):
     category: str
     amount: int  # signed
     status: TxStatus
+    contact: TxContactOut | None = None
 
 
 class PendingOut(BaseModel):
@@ -100,6 +109,8 @@ class TransactionIn(BaseModel):
     title: Title | None = None  # empty → category name
     category_id: int | None = None  # empty → "Այլ եկամուտ" / "Այլ ծախս"
     status: TxStatus = "done"
+    # Link to a chat contact (the «Ֆինանսներ» button in the inbox). None on edit keeps the current link.
+    contact_id: int | None = None
 
 
 class CategoryIn(BaseModel):
@@ -132,3 +143,21 @@ class YearOut(BaseModel):
     top_brands: list[BrandTotal]  # collaboration income by brand, top 5
     collab_count: int  # collaboration income transactions
     collab_avg: int | None  # average collaboration payment
+
+
+# ---------- GET /api/finance/contacts/{id} (the inbox chat's «Ֆինանսներ» modal) ----------
+
+class ContactTotals(BaseModel):
+    income: int  # done income, all time
+    expense: int  # done expense, all time (absolute value)
+    pending_income: int  # > 0
+    pending_expense: int  # < 0
+
+
+class ContactFinanceOut(BaseModel):
+    contact: TxContactOut
+    today: date
+    totals: ContactTotals
+    pending: list[TransactionOut]  # by date
+    transactions: list[TransactionOut]  # done, newest first
+    categories: list[CategoryOut]  # count = 0 here
