@@ -18,7 +18,10 @@ from datetime import datetime, timedelta
 from core.config import settings
 
 PROFILE_FIELDS = "id,username,name,biography,website,profile_picture_url,followers_count,follows_count,media_count"
-MEDIA_FIELDS = ("id,caption,like_count,comments_count,view_count,media_type,media_product_type,"
+# total_* include likes/comments on boosted/ad copies of the post (like_count/comments_count don't);
+# view_count already includes paid views. Plain counts stay as a fallback.
+MEDIA_FIELDS = ("id,caption,like_count,comments_count,total_like_count,total_comments_count,"
+                "view_count,media_type,media_product_type,"
                 "permalink,media_url,thumbnail_url,timestamp")
 MEDIA_LIMIT = 50  # posts per page
 HISTORY_DAYS = 90  # pages are fetched until the posts are older than this
@@ -69,6 +72,11 @@ def _int(v) -> int | None:
     return None if v is None else int(v)
 
 
+def _first(item: dict, *keys: str):
+    """First key present (not None) — e.g. total_like_count, else like_count."""
+    return next((item[k] for k in keys if item.get(k) is not None), None)
+
+
 def parse(data: dict) -> DiscoveredAccount:
     bd = data.get("business_discovery")
     if not bd:
@@ -80,7 +88,8 @@ def parse(data: dict) -> DiscoveredAccount:
         posts.append(DiscoveredPost(
             ig_media_id=str(m["id"]), type=_post_type(m), caption=m.get("caption"),
             permalink=m.get("permalink"), media_url=m.get("media_url"), thumbnail_url=m.get("thumbnail_url"),
-            likes=_int(m.get("like_count")), comments=int(m.get("comments_count") or 0),
+            likes=_int(_first(m, "total_like_count", "like_count")),
+            comments=int(_first(m, "total_comments_count", "comments_count") or 0),
             views=_int(m.get("view_count")), posted_at=ts,
         ))
     return DiscoveredAccount(
