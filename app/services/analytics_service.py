@@ -29,8 +29,8 @@ WEEKDAYS = ["Երկ", "Երք", "Չրք", "Հնգ", "Ուրբ", "Շբթ", "Կի�
 # The Posts list shows feed content only (Reels / Carousel / Post), not stories.
 FEED_TYPES = ["reels", "carousel", "post"]
 
-HERO = ["followers", "reach", "er"]
-GRID = ["likes", "views", "saves", "shares", "comments", "profile_visits",
+HERO = ["followers", "reach", "views"]
+GRID = ["likes", "saves", "shares", "comments", "profile_visits",
         "link_taps", "accounts_engaged", "interactions", "reposts", "follows", "non_followers"]
 
 # key: (label, account_daily_stats column, unique-account metric?)

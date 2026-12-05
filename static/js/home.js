@@ -7,8 +7,6 @@
   const TYPE = { reels: "Reels", carousel: "Carousel", post: "Post", story: "Story" };
   const ICON = {
     msg: "M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20.5l1.6-5.2A8.5 8.5 0 1 1 21 11.5z",
-    clock: "M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z",
-    wallet: "M3 7h18v12H3zM3 11h18M16 15h2",
     reels: "M4 4h16v16H4zM10 9l5 3-5 3z",
     carousel: "M6 4h14v14H6zM3 8v10a3 3 0 0 0 3 3h10",
     post: "M4 4h16v16H4zM9 9.5a1.5 1.5 0 1 0 0-.01M20 16l-5-5-9 9",
@@ -77,7 +75,6 @@
 
   function render() {
     $("#head-sub").textContent = `Ահա քո հաշվի ամփոփումը վերջին ${data.days} օրվա համար`;
-    renderTodos();
     renderKpis();
     renderGrowth();
     renderFinance();
@@ -85,56 +82,16 @@
     renderPosts();
   }
 
-  // ---------- today ----------
-
-  function todoTile(t) {
-    const tag = t.href ? "a" : "div";
-    const attrs = t.href ? `href="${t.href}"` : `title="Շուտով"`;
-    return `<${tag} ${attrs} class="todo tile" style="--a:${t.c}">
-      <span class="todo-ic">${svgIcon(t.icon, 16)}</span>
-      <span class="todo-txt"><span class="todo-t">${esc(t.title)}</span><span class="todo-s">${esc(t.sub)}</span></span>
-      <span class="todo-cta">${esc(t.cta)} →</span>
-    </${tag}>`;
-  }
-
-  function renderTodos() {
-    const RED = "#E11D48", BLUE = "#2563EB", AMBER = "#D97706";
-    const todos = [
-      // Inbox isn't built yet: sample task, not a link.
-      { title: "4 համագործակցության առաջարկ սպասում է", sub: "2-ը՝ ավելի քան 2 օր", cta: "Պատասխանել", href: null, icon: ICON.msg, c: RED },
-    ];
-
-    const best = data.best_time;
-    if (best) {
-      const todayIdx = (new Date().getDay() + 6) % 7; // 0 = Երկ, as in the API
-      todos.push(best.days.includes(todayIdx)
-        ? { title: `Փոստիր այսօր ${best.hours_label}`, sub: "Այդ ժամին լսարանդ ամենաակտիվն է", cta: "Տեսնել", href: "/analytics", icon: ICON.clock, c: BLUE }
-        : { title: `Լավագույն ժամը՝ ${best.days_label}, ${best.hours_label}`, sub: "Այսօր լսարանդ ավելի քիչ է ակտիվ", cta: "Տեսնել", href: "/analytics", icon: ICON.clock, c: BLUE });
-    } else {
-      todos.push({ title: "Տես, թե երբ է լսարանդ ակտիվ", sub: "Ակտիվ ժամերի տվյալները դեռ չկան", cta: "Տեսնել", href: "/analytics", icon: ICON.clock, c: BLUE });
-    }
-
-    const pay = data.next_payment;
-    if (pay) {
-      const late = parseDate(pay.date) < new Date(new Date().toDateString());
-      todos.push({ title: `${pay.title}-ից ${fmt.amd(pay.amount)} սպասվում է`, sub: (late ? "Ժամկետն անցել է՝ " : "Վճարման ժամկետը՝ ") + fmt.dayMonth(pay.date), cta: "Ֆինանսներ", href: "/finance", icon: ICON.wallet, c: AMBER });
-    } else {
-      todos.push({ title: "Սպասվող վճարումներ չկան", sub: "Ավելացրու համագործակցությունների վճարումները", cta: "Ֆինանսներ", href: "/finance", icon: ICON.wallet, c: AMBER });
-    }
-    $("#todos").innerHTML = todos.map(todoTile).join("");
-  }
-
   // ---------- KPI ----------
 
   function renderKpis() {
     const m = data.metrics, inc = data.income;
-    const f = m.followers, r = m.reach, e = m.er;
+    const f = m.followers, r = m.reach;
     const fPct = f.delta !== null && f.previous ? (f.delta / f.previous) * 100 : null;
     const incDelta = inc.previous > 0 ? ((inc.value - inc.previous) / inc.previous) * 100 : null;
     const K = [
       { label: "Followers", full: fmt.full(f.value), short: fmt.compact(f.value), d: fPct, prev: f.previous, prevFmt: fmt.compact, ser: f.points, sum: false, col: "#2563EB" },
       { label: "Reach", full: fmt.compact(r.value), short: fmt.compact(r.value), d: r.delta, prev: r.previous, prevFmt: fmt.compact, ser: r.points, sum: true, col: "#0E7490" },
-      { label: "Engagement", full: fmt.percent(e.value), short: fmt.percent(e.value), d: e.delta, prev: e.previous, prevFmt: fmt.percent, ser: e.points, sum: false, col: "#DB2777" },
       { label: "Եկամուտ", full: fmt.amd(inc.value), short: fmt.amdShort(inc.value), d: incDelta, prev: inc.previous, prevFmt: fmt.amdShort, ser: inc.points, sum: true, col: "#6D28D9" },
     ];
     $("#kpis").innerHTML = K.map((k) => {
@@ -206,8 +163,7 @@
       return;
     }
     const byF = R.slice().sort((a, b) => b.followers - a.followers);
-    const byE = R.slice().sort((a, b) => b.er - a.er);
-    const fRank = byF.findIndex((c) => c.is_me) + 1, eRank = byE.findIndex((c) => c.is_me) + 1;
+    const fRank = byF.findIndex((c) => c.is_me) + 1;
     const asc = R.slice().sort((a, b) => a.followers - b.followers);
     const mx = Math.max(...R.map((c) => c.followers)) || 1;
     const name = (c) => (c.is_me ? "Դու" : "@" + c.handle);
@@ -228,7 +184,7 @@
     }).join("");
     const aria = "Followers՝ աճման կարգով. " + asc.map((c) => name(c) + " " + fmt.compact(c.followers)).join(", ");
 
-    box.innerHTML = `<div class="c-head"><span style="font-size:14px">Դու</span><span style="font-size:24px;font-weight:700">${fRank} / ${R.length}</span><span class="muted">Followers-ով · ER-ով ${eRank} / ${R.length}</span></div>
+    box.innerHTML = `<div class="c-head"><span style="font-size:14px">Դու</span><span style="font-size:24px;font-weight:700">${fRank} / ${R.length}</span><span class="muted">Followers-ով</span></div>
       <div class="c-bars" role="img" aria-label="${esc(aria)}">${cols}</div>
       <div class="c-inis">${inis}</div>`;
   }
@@ -241,9 +197,7 @@
       box.innerHTML = `<div class="empty-note">Այս ժամանակահատվածում փոստեր չկան։</div>`;
       return;
     }
-    const avg = data.avg_post_er;
     box.innerHTML = data.top_posts.map((p, i) => {
-      const good = avg === null || p.er >= avg;
       const title = (p.caption || "").split("\n")[0].trim() || TYPE[p.type];
       const type = TYPE[p.type] || p.type;
       const date = fmt.dayMonth(p.posted_at);
@@ -251,11 +205,11 @@
       const tag = p.permalink ? "a" : "div";
       const href = p.permalink ? ` href="${esc(p.permalink)}" target="_blank" rel="noopener"` : "";
       const aria = `${title}, ${type}, ${date}, views ${fmt.compact(p.views)}, likes ${fmt.compact(p.likes)}`;
-      return `<${tag}${href} class="post ${good ? "good" : "weak"}" aria-label="${esc(aria)}">
+      return `<${tag}${href} class="post" aria-label="${esc(aria)}">
         <span class="thumb" style="${bg}"><span class="thumb-b">${svgIcon(ICON[p.type] || ICON.post, 14)}</span></span>
         <div class="p-body">
           <div class="p-title">${esc(title)}</div>
-          <div class="muted" style="font-size:11px;white-space:nowrap">${type} · ${date} · ER ${fmt.percent(p.er)}</div>
+          <div class="muted" style="font-size:11px;white-space:nowrap">${type} · ${date}</div>
           <div class="p-stats">
             <span title="Likes">${svgIcon(ICON.like, 14)}${fmt.compact(p.likes)}</span>
             <span title="Comments">${svgIcon(ICON.msg, 14)}${fmt.compact(p.comments)}</span>
@@ -276,11 +230,10 @@
       ["Ցուցանիշ", "Արժեք", "Նախորդ"],
       ["Followers", m.followers.value, m.followers.previous],
       ["Reach", m.reach.value, m.reach.previous],
-      ["Engagement rate %", m.er.value, m.er.previous],
       ["Եկամուտ ֏", data.income.value, data.income.previous],
       [],
-      ["Top posts", "Տեսակ", "Ամսաթիվ", "Views", "Likes", "Comments", "Saves", "ER %"],
-      ...data.top_posts.map((p) => [(p.caption || "").split("\n")[0], TYPE[p.type], String(p.posted_at).slice(0, 10), p.views, p.likes, p.comments, p.saves, p.er]),
+      ["Top posts", "Տեսակ", "Ամսաթիվ", "Views", "Likes", "Comments", "Saves"],
+      ...data.top_posts.map((p) => [(p.caption || "").split("\n")[0], TYPE[p.type], String(p.posted_at).slice(0, 10), p.views, p.likes, p.comments, p.saves]),
     ];
     const csv = "﻿" + rows.map((r) => r.map(q).join(",")).join("\r\n");
     const a = document.createElement("a");

@@ -24,17 +24,15 @@
   };
   const svg = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
 
-  const one = (v) => (Math.round(v * 10) / 10).toFixed(1).replace(/\.0$/, "");
   const METRICS = [
     { id: "followers", name: "Followers", short: "Followers", icon: "users", t: "var(--c-eef4ff)", tc: "#2563EB", f: (v) => fmt.compact(v) },
-    { id: "er", name: "Engagement rate", short: "ER", icon: "pulse", t: "var(--c-fdf2f8)", tc: "#DB2777", f: (v) => one(v) + "%" },
     { id: "posts", name: "Posts", note: "ընդհանուր", short: "Posts", icon: "cal", t: "var(--c-fff7ed)", tc: "#EA580C", f: (v) => fmt.compact(v) },
     { id: "likes", name: "Likes", note: "ընդհանուր", short: "Likes", icon: "heart", t: "var(--c-fff1f2)", tc: "#E11D48", f: (v) => fmt.compact(v) },
     { id: "comments", name: "Comments", note: "ընդհանուր", short: "Comments", icon: "comment", t: "var(--c-f5f3ff)", tc: "#7C3AED", f: (v) => fmt.compact(v) },
     { id: "views", name: "Views", note: "ընդհանուր", short: "Views", icon: "eye", t: "var(--c-ecfeff)", tc: "#0891B2", f: (v) => fmt.compact(v) },
   ];
   const TYPES = { reels: "Reels", carousel: "Carousel", post: "Post" };
-  const SORTS = [["likes", "Likes"], ["comments", "Comments"], ["views", "Views"], ["er", "ER"], ["recent", "Վերջինը"]];
+  const SORTS = [["likes", "Likes"], ["comments", "Comments"], ["views", "Views"], ["recent", "Վերջինը"]];
   const PAGE = 5;
 
   const state = {
@@ -135,8 +133,8 @@
     const help = state.cmpHelp
       ? `<div class="help-box" id="cmp-help">${g
         ? "<p>Ամեն տողը մեկ ցուցանիշ է։ Մեջտեղի գիծը խմբի միջինն է. կանաչ գիծը աջ՝ միջինից բարձր ես, կարմիրը ձախ՝ ցածր։ «2 / 7»-ը քո տեղն է։</p><p>⌄ կոճակով կամ տողը սեղմելով կբացվի ամբողջ վարկանիշը։</p>"
-        : "<p>Ընտրիր մեկ մրցակցի (կամ սեղմիր վերևի նրա քարտին), և 6 ցուցանիշը կերևան զույգերով՝ քոնը ձախից, նրանը աջից։ Կանաչը նշում է՝ ով է առաջ։</p>"}
-        <p>Համեմատվում են միայն հրապարակային ցուցանիշներ։ ER = (likes + comments) ÷ followers, միջինը մեկ փոստի համար։</p></div>`
+        : "<p>Ընտրիր մեկ մրցակցի (կամ սեղմիր վերևի նրա քարտին), և 5 ցուցանիշը կերևան զույգերով՝ քոնը ձախից, նրանը աջից։ Կանաչը նշում է՝ ով է առաջ։</p>"}
+        <p>Համեմատվում են միայն հրապարակային ցուցանիշներ։</p></div>`
       : "";
     const others = people().filter((p) => !p.is_me);
     let body;
@@ -217,7 +215,7 @@
 
     const all = state.gAll
       ? `<div class="all-grid">${stats.map(([m, s]) => `<div class="sq">
-          <div class="sq-h"><span class="mi sm" style="--t:${m.t};--tc:${m.tc}">${svg(m.icon)}</span><span class="ell">${m.short === "ER" ? "ER" : m.name}</span></div>
+          <div class="sq-h"><span class="mi sm" style="--t:${m.t};--tc:${m.tc}">${svg(m.icon)}</span><span class="ell">${m.name}</span></div>
           <div class="sq-v"><b class="num">${m.f(s.mine)}</b><span class="pill ${s.rank === 1 ? "good" : s.rank === s.n ? "bad" : ""}">${s.rank} / ${s.n}</span></div>
           ${bars(m, s, true)}
         </div>`).join("")}</div>`
@@ -255,7 +253,7 @@
           <span class="track"><span class="col" style="height:${Math.max(3, (v / max) * 46)}px;background:linear-gradient(180deg, color-mix(in srgb, ${color} 60%, #fff), ${color})"></span></span>
           <span class="who ell">${esc(who)}</span></div>`;
       return `<div class="vc">
-        <div class="vc-h"><span class="mi sm" style="--t:${m.t};--tc:${m.tc}">${svg(m.icon)}</span><span class="ell">${m.short === "ER" ? "ER" : m.name}</span></div>
+        <div class="vc-h"><span class="mi sm" style="--t:${m.t};--tc:${m.tc}">${svg(m.icon)}</span><span class="ell">${m.name}</span></div>
         <div class="vc-body">${side(a, "Դու", "#2563EB", res === "me")}<span class="sep"></span>${side(b, "@" + them.handle, them.color, res === "them")}</div>
         ${pill}</div>`;
     }).join("");
@@ -290,7 +288,6 @@
     const pages = Math.max(1, Math.ceil(list.length / PAGE));
     if (state.pPage >= pages) state.pPage = pages - 1;
     const slice = list.slice(state.pPage * PAGE, state.pPage * PAGE + PAGE);
-    const avgEr = d.avg_post_er;
     const typeSeg = [["all", "Բոլորը"], ["reels", "Reels"], ["carousel", "Carousel"], ["post", "Post"]]
       .map(([k, l]) => `<button type="button" data-act="ptype" data-t="${k}" data-fk="pt-${k}" aria-pressed="${state.pType === k}">${l}</button>`).join("");
     const sorts = SORTS.map(([k, l]) => `<button type="button" class="chip" data-act="psort" data-s="${k}" data-fk="ps-${k}" aria-pressed="${state.pSort === k}">${l}</button>`).join("");
@@ -299,9 +296,7 @@
     const items = slice.map((p) => {
       const title = (p.caption || "").split("\n")[0].trim() || "Առանց նկարագրության";
       const likes = p.likes == null ? `<span title="Likes-ը թաքցված է">—</span>` : fmt.compact(p.likes);
-      const erTxt = p.er == null ? "—" : one(p.er) + "%";
-      const erCls = p.er_good == null ? "" : p.er_good ? "good" : "bad";
-      return `<li class="p-item ${erCls}">
+      return `<li class="p-item">
         <span class="thumb" style="--c:${p.color}">${p.image_url ? `<img src="${esc(p.image_url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
           <span class="tb" aria-hidden="true">${svg(p.type)}</span></span>
         <div class="p-main">
@@ -312,9 +307,7 @@
             <span class="${on("likes")}" aria-label="Likes">${svg("heart")}${likes}</span>
             <span class="${on("comments")}" aria-label="Comments">${svg("comment")}${fmt.compact(p.comments)}</span>
             <span class="v-d${on("views")}" aria-label="Views">${svg("eye")}${p.views == null ? "—" : fmt.compact(p.views)}</span>
-            <span class="er-m${on("er")}" aria-label="ER">ER ${erTxt}</span>
         </span>
-        <span class="p-er pill ${erCls}">ER ${erTxt}</span>
         <span class="p-views"><b class="num">${p.views == null ? "—" : fmt.compact(p.views)}</b><span>Views</span></span>
         ${p.permalink ? `<a class="ext" href="${esc(p.permalink)}" target="_blank" rel="noopener" aria-label="Բացել փոստը Instagram-ում">${svg("ext")}</a>` : "<span></span>"}
       </li>`;
@@ -344,7 +337,7 @@
       <div class="sec-head">
         <div>
           <h2 id="posts-title">Մրցակիցների լավագույն փոստերը</h2>
-          <p>${list.length} փոստ ${state.days} օրում${avgEr != null ? ` · կանաչ՝ ER-ը միջինից (${one(avgEr)}%) բարձր` : ""}</p>
+          <p>${list.length} փոստ ${state.days} օրում</p>
         </div>
         <div class="seg seg-soft" role="group" aria-label="Փոստի տեսակ">${typeSeg}</div>
       </div>

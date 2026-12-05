@@ -11,10 +11,10 @@
   const TYPE_LABEL = { reels: "Reels", carousel: "Carousel", post: "Post" };
   const SORTS = [
     ["latest", "Վերջինը"], ["views", "Views"], ["reach", "Reach"], ["follows", "Follows"], ["likes", "Likes"],
-    ["comments", "Comments"], ["shares", "Shares"], ["saves", "Saves"], ["reposts", "Reposts"], ["er", "ER"],
+    ["comments", "Comments"], ["shares", "Shares"], ["saves", "Saves"], ["reposts", "Reposts"],
   ];
   const FOLLOWER_KEYS = ["followers", "new_follows", "unfollows"];
-  const LINE_COLORS = { new_follows: "#059669", follows: "#059669", unfollows: "#DC2626", er: "#DB2777" };
+  const LINE_COLORS = { new_follows: "#059669", follows: "#059669", unfollows: "#DC2626" };
   const HEAT = ["var(--c-eef2ff)", "var(--c-c9d7ff)", "#9DB8FC", "#6593F7", "#2F6BF0"];
 
   const I = {
@@ -172,7 +172,7 @@
 
   function renderHero() {
     const M = data.metrics;
-    const f = M.followers, r = M.reach, er = M.er;
+    const f = M.followers, r = M.reach, v = M.views;
     const nf = M.new_follows.value, uf = M.unfollows.value;
     const share = nf + uf > 0 ? (nf / (nf + uf)) * 100 : 50;
     const hero = [
@@ -180,7 +180,7 @@
           <div class="fol-bar" aria-hidden="true"><i style="width:${share}%"></i><i style="width:${100 - share}%"></i></div>
           <div class="hero-desc">New follows՝ <b class="good">+${fmt.full(nf)}</b> · Unfollows՝ <b class="bad">−${fmt.full(uf)}</b></div>` },
       { m: r, tone: "t-blue compact", body: `<div class="hero-desc">Եզակի հաշիվներ, որոնք տեսել են քեզ վերջին ${data.days} օրում</div>` },
-      { m: er, tone: "t-pink compact", short: "ER", body: `<div class="hero-desc">${num(M.accounts_engaged.value)} accounts engaged ÷ reach</div>` },
+      { m: v, tone: "t-pink compact", body: `<div class="hero-desc">Քանի անգամ են դիտվել քո բովանդակությունները վերջին ${data.days} օրում</div>` },
     ];
     $("#hero").innerHTML = hero.map(({ m, tone, body, short }) => `
       <button type="button" class="hero ${tone}" data-chart="${m.key}" aria-pressed="${isPressed(m.key)}" aria-label="${esc(ariaCard(m))}">
@@ -524,9 +524,6 @@
       : "";
 
     const list = currentPosts();
-    const withReach = list.filter((p) => p.reach > 0);
-    const avg = withReach.length ? withReach.reduce((a, p) => a + p.er, 0) / withReach.length : 0;
-    $("#avg-er").innerHTML = list.length ? `Միջին ER՝ <b>${pct(avg)}</b>` : "";
     const phone = isPhone();
     const n = (v) => (phone ? fmt.compact(v) : num(v));
 
@@ -536,12 +533,11 @@
       return;
     }
     $("#post-list").innerHTML = list.map((p) => {
-      const good = p.reach > 0 && p.er >= avg;
       const g = GRADS[p.id % GRADS.length];
       const title = esc(p.caption || TYPE_LABEL[p.type]);
       const thumb = p.thumbnail_url ? `<img src="${esc(p.thumbnail_url)}" alt="" loading="lazy">` : "";
       return `
-      <li class="prow ${good ? "good" : "bad"}">
+      <li class="prow">
         <div class="thumb2" style="--tg:linear-gradient(160deg, ${g[0]}, ${g[1]})">${thumb}<span class="tt">${svg(p.type)}</span></div>
         <div class="pr-main">
           <div class="pr-top">
@@ -556,10 +552,10 @@
             <span class="st-reach" title="Reach">${svg("eye")}${fmt.compact(p.reach)}</span>
           </div>
         </div>
-        <div class="pr-right"><b>${fmt.compact(p.views)}</b><small>Views</small><span class="er-pill">ER ${pct(p.er)}</span></div>
+        <div class="pr-right"><b>${fmt.compact(p.views)}</b><small>Views</small></div>
       </li>`;
     }).join("");
-    $("#posts-foot").textContent = `${list.length} փոստ · կանաչ՝ ER-ը միջինից բարձր, կարմիր՝ ցածր`;
+    $("#posts-foot").textContent = `${list.length} փոստ`;
   }
 
   // ---------- calendar (spec §8) ----------
@@ -693,7 +689,6 @@
       html += tile("Հիմնական քաղաք", c ? c.label : "—", [c ? fmt.percent(c.percent) : "", co ? `${co.label}՝ ${fmt.percent(co.percent)}` : ""].filter(Boolean).join(" · "), "", "c-teal");
     }
     if (M) {
-      html += tile("Engagement rate", pct(M.er.value), `վերջին ${data.days} օր`, "", "c-violet");
       html += tile("Non-followers reach", pct(M.non_followers.value), "reach-ի մաս", "", "c-green");
     }
     $("#who-tiles").innerHTML = html;
@@ -772,8 +767,8 @@
       rows.push([m.label, m.value, m.previous ?? "", m.delta === null ? "" : m.delta + unit]);
     });
     rows.push([]);
-    rows.push(["Փոստ", "Տեսակ", "Ամսաթիվ", "Views", "Reach", "Likes", "Comments", "Shares", "Saves", "Reposts", "Follows", "ER %"]);
-    data.posts.forEach((p) => rows.push([p.caption || "", TYPE_LABEL[p.type], p.posted_at.slice(0, 10), p.views, p.reach, p.likes, p.comments, p.shares, p.saves, p.reposts, p.follows, p.er]));
+    rows.push(["Փոստ", "Տեսակ", "Ամսաթիվ", "Views", "Reach", "Likes", "Comments", "Shares", "Saves", "Reposts", "Follows"]);
+    data.posts.forEach((p) => rows.push([p.caption || "", TYPE_LABEL[p.type], p.posted_at.slice(0, 10), p.views, p.reach, p.likes, p.comments, p.shares, p.saves, p.reposts, p.follows]));
     const csv = "﻿" + rows.map((r) => r.map(q).join(",")).join("\r\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
