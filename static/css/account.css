@@ -1,0 +1,71 @@
+/* Creatorly — «Հաշիվ ու անվտանգություն» (/account). Tokens: theme.css, .card/.btn: main.css */
+.ac { display: flex; flex-direction: column; gap: 16px; max-width: 760px; width: 100%; }
+.ac-head h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.4px; }
+.ac-sub { margin: 4px 0 0; color: var(--muted); }
+.ac-muted { color: var(--muted); margin: 2px 0 0; line-height: 1.5; font-size: 14px; }
+.ac [hidden] { display: none !important; }
+
+.ac-profile { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.ac-avatar { width: 48px; height: 48px; font-size: 20px; }
+.ac-who { min-width: 0; flex: 1; }
+.ac-name { font-weight: 700; font-size: 17px; }
+.ac-mail { color: var(--muted); font-size: 14px; overflow: hidden; text-overflow: ellipsis; }
+.ac-badge { font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 999px; white-space: nowrap; }
+.ac-badge.is-on { color: var(--up); background: var(--up-bg); }
+.ac-badge.is-warn { color: var(--amber-text); background: var(--amber-bg); }
+
+.ac-card { display: flex; flex-direction: column; gap: 14px; }
+.ac-card-head { display: flex; gap: 14px; align-items: flex-start; }
+.ac-card-head h2 { margin: 0; font-size: 17px; }
+.ac-ic { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; border: 1px solid; flex: none; color: var(--accent); }
+.ac-ic.tint-violet { color: var(--violet); }
+.ac-ic.tint-orange { color: var(--orange); }
+.ac-err { font-size: 14px; }
+
+.ac-panel { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
+.ac-reco {
+  display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 14px; width: 100%; box-sizing: border-box;
+  background: var(--wait-bg); border: 1px solid var(--wait-border); color: var(--wait-text); line-height: 1.5; font-size: 14px;
+}
+.ac-reco strong { font-size: 15px; }
+.ac-ok { margin: 0; color: var(--up); font-weight: 600; }
+.ac-done { color: var(--up); font-weight: 700; font-size: 16px; }
+.ac-panel p { margin: 0; line-height: 1.55; }
+
+.ac-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; line-height: 1.5; font-size: 14px; }
+.ac-qr-row { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+.ac-qr { width: 180px; height: 180px; border-radius: 14px; background: #fff; padding: 8px; border: 1px solid var(--border); image-rendering: pixelated; }
+.ac-secret { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; min-width: 0; }
+.ac-secret code {
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 15px; letter-spacing: 1px; word-break: break-all;
+  padding: 8px 10px; border-radius: 8px; background: var(--accent-soft); color: var(--text);
+}
+
+.ac-inline { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+.ac-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ac-grid .ac-actions { grid-column: 1 / -1; }
+.ac-field { display: flex; flex-direction: column; gap: 6px; max-width: 360px; }
+.ac-grid .ac-field { max-width: none; }
+.ac-field > span { font-size: 13px; font-weight: 600; }
+.ac-field small { color: var(--muted); font-size: 12px; }
+.ac-field input {
+  font: inherit; font-size: 16px; min-height: 44px; padding: 0 12px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border); background: var(--card); color: var(--text); box-sizing: border-box; width: 100%;
+}
+.ac-field input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.ac-code { font-size: 22px !important; letter-spacing: 8px; text-align: center; font-weight: 700; max-width: 220px; }
+.ac-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+.ac-codes {
+  list-style: none; margin: 0; padding: 14px; border-radius: 14px; border: 1px dashed var(--border); width: 100%; box-sizing: border-box;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px;
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 15px; letter-spacing: 1px;
+}
+.ac-codes li { padding: 6px 8px; border-radius: 8px; background: var(--accent-soft); text-align: center; }
+
+@media (max-width: 640px) {
+  .ac-grid { grid-template-columns: 1fr; }
+  .ac-head h1 { font-size: 22px; }
+  .ac-qr-row { justify-content: center; }
+  .ac-actions .btn { flex: 1; justify-content: center; }
+}

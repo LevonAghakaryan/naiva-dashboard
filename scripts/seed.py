@@ -211,7 +211,7 @@ def delete_demo(db: Session) -> bool:
 
 def seed(db: Session, today: date | None = None, rng_seed: int = 42) -> IgAccount:
     today = today or date.today()
-    user = User(email=DEMO_EMAIL, password_hash="!demo-no-login", name="Անի Հակոբյան")
+    user = User(username="demo_ani_travels", email=DEMO_EMAIL, password_hash="!demo-no-login", name="Անի Հակոբյան")
     acc = IgAccount(user=user, ig_user_id=DEMO_IG_USER_ID, username="ani.travels")
     acc.set_access_token("demo-token-not-real")
     db.add(user)

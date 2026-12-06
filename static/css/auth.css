@@ -1,0 +1,63 @@
+/* Creatorly — login / register (templates/auth.html). Tokens: theme.css, buttons/cards: main.css */
+.au-body {
+  min-height: 100vh; display: flex; flex-direction: column;
+  background:
+    radial-gradient(60% 50% at 15% 0%, rgba(99, 102, 241, .12), transparent 70%),
+    radial-gradient(50% 45% at 100% 100%, rgba(236, 72, 153, .08), transparent 70%),
+    var(--bg);
+}
+.au-top { display: flex; align-items: center; justify-content: space-between; padding: 16px 24px; }
+.au-logo { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; letter-spacing: -.3px; }
+.au-mark {
+  width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: #fff; font-weight: 800;
+  background: linear-gradient(135deg, #F472B6, #8B5CF6 50%, #2563EB);
+}
+.au-main { flex: 1; display: grid; place-items: center; padding: 16px 16px 48px; }
+.au-card { width: 100%; max-width: 420px; padding: 32px 28px; }
+.au-step { display: flex; flex-direction: column; gap: 14px; }
+.au-step[hidden] { display: none; }
+.au-step h1 { font-size: 24px; font-weight: 800; letter-spacing: -.4px; margin: 0; }
+.au-sub { margin: -6px 0 4px; color: var(--muted); line-height: 1.55; }
+.au-sub[hidden] { display: none; }
+.au-err[hidden] { display: none; }
+.au-err { font-size: 14px; }
+
+.au-field { display: flex; flex-direction: column; gap: 6px; }
+.au-field > span:first-child { font-size: 13px; font-weight: 600; }
+.au-field small { color: var(--muted); font-size: 12px; }
+.au-field input {
+  font: inherit; font-size: 16px; min-height: 46px; padding: 0 14px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border); background: var(--card); color: var(--text); width: 100%; box-sizing: border-box;
+}
+.au-field input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.au-field input[aria-invalid="true"] { border-color: var(--down); }
+.au-pw { position: relative; display: block; }
+.au-pw input { padding-right: 48px; }
+.au-pw .icon-btn { position: absolute; right: 5px; top: 5px; }
+.au-pw .icon-btn[aria-pressed="true"] { color: var(--accent); }
+
+.au-code { text-align: center; font-size: 26px !important; letter-spacing: 10px; font-variant-numeric: tabular-nums; font-weight: 700; }
+.au-code.is-backup { letter-spacing: 3px; font-size: 20px !important; text-transform: uppercase; }
+
+.au-submit { width: 100%; justify-content: center; font-weight: 600; min-height: 48px; margin-top: 4px; }
+.au-submit[aria-busy="true"] { opacity: .7; pointer-events: none; }
+.au-later { width: 100%; justify-content: center; }
+.au-alt { margin: 4px 0 0; text-align: center; color: var(--muted); font-size: 14px; }
+.au-alt a, .au-link { color: var(--accent); font-weight: 600; }
+.au-links { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.au-link { font: inherit; font-size: 14px; background: none; border: 0; padding: 8px 0; cursor: pointer; min-height: 44px; }
+.au-link:hover, .au-alt a:hover { text-decoration: underline; }
+
+.au-icon { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; border: 1px solid; color: var(--accent); }
+.au-icon.tint-green { color: var(--up); }
+.au-icon svg { width: 26px; height: 26px; }
+.au-perks { margin: 0 0 4px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; color: var(--muted); font-size: 14px; }
+.au-perks li { display: flex; gap: 8px; align-items: flex-start; }
+.au-perks li::before { content: "✓"; color: var(--up); font-weight: 700; }
+
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (max-width: 480px) {
+  .au-top { padding: 12px 16px; }
+  .au-card { padding: 24px 18px; }
+}

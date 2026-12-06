@@ -29,6 +29,20 @@ class Settings(BaseSettings):
 
     encryption_key: str = ""
 
+    # Auth: JWT signed with RS256 (keys: README «Auth»), TOTP 2FA secrets encrypted with their own Fernet key.
+    auth_private_key_path: Path = BASE_DIR / "certs" / "jwt-private.pem"
+    auth_public_key_path: Path = BASE_DIR / "certs" / "jwt-public.pem"
+    auth_algorithm: str = "RS256"
+    access_token_expire_minutes: int = 15
+    refresh_token_expire_days: int = 30
+    two_fa_token_expire_minutes: int = 5
+    totp_issuer: str = "Creatorly"
+    totp_encryption_key: str = ""
+    # Web pages keep the tokens in httpOnly cookies (JS can't read them). True behind HTTPS.
+    auth_cookie_secure: bool = False
+    login_max_failures: int = 5  # failed /auth/login(/2fa) attempts per user and per IP …
+    login_failure_window_minutes: int = 15  # … within this window → 429
+
     # Instagram Graph API (Business Discovery for competitors). Off until Meta App Review:
     # with it off, a new competitor is saved by username only and filled by the nightly sync later.
     instagram_sync: bool = False

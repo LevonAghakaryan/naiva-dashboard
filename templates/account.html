@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+
+{% block title %}Հաշիվ ու անվտանգություն{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ asset('css/account.css') }}">
+{% endblock %}
+
+{% block content %}
+{% set u = current_user %}
+<div class="ac" id="ac" data-totp="{{ 'on' if u.totp_enabled else 'off' }}">
+  <header class="ac-head">
+    <h1>Հաշիվ ու անվտանգություն</h1>
+    <p class="ac-sub">Քո մուտքի տվյալները և հաշվի պաշտպանությունը</p>
+  </header>
+
+  {# ---------- profile ---------- #}
+  <section class="card ac-profile" aria-label="Պրոֆիլ">
+    <div class="avatar ac-avatar" aria-hidden="true">{{ u.username[:1] | upper }}</div>
+    <div class="ac-who">
+      <div class="ac-name">{{ u.username }}</div>
+      <div class="ac-mail">{{ u.email }}</div>
+    </div>
+    <span class="ac-badge {{ 'is-on' if u.totp_enabled else 'is-warn' }}" data-tfa-badge>
+      {{ 'Պաշտպանված է 2FA-ով' if u.totp_enabled else '2FA-ն միացված չէ' }}
+    </span>
+  </section>
+
+  {# ---------- 2FA ---------- #}
+  <section class="card ac-card" id="tfa" aria-labelledby="tfa-title">
+    <div class="ac-card-head">
+      <div class="ac-ic tint tint-blue" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 2l7 4v6c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>
+      </div>
+      <div>
+        <h2 id="tfa-title">Երկքայլ նույնականացում (2FA)</h2>
+        <p class="ac-muted">Մուտքի ժամանակ գաղտնաբառից բացի կխնդրվի նաև հեռախոսի հավելվածի 6 նիշանոց կոդը։</p>
+      </div>
+    </div>
+    <div class="alert ac-err" role="alert" hidden></div>
+
+    {# off: recommendation #}
+    <div class="ac-panel" data-panel="off" {% if u.totp_enabled %}hidden{% endif %}>
+      <div class="ac-reco">
+        <strong>Խորհուրդ ենք տալիս միացնել</strong>
+        <span>Նույնիսկ եթե գաղտնաբառդ ինչ-որ մեկն իմանա, առանց քո հեռախոսի նա չի կարողանա մտնել։ Տևում է 2 րոպե։</span>
+      </div>
+      <button class="btn btn-primary" type="button" data-tfa-start>Միացնել 2FA-ն</button>
+    </div>
+
+    {# setup: QR + confirm code #}
+    <div class="ac-panel" data-panel="setup" hidden>
+      <ol class="ac-steps">
+        <li>Տեղադրիր <b>Google Authenticator</b>, <b>Microsoft Authenticator</b> կամ նման հավելված։</li>
+        <li>Հավելվածում սեղմիր <b>+</b> և սկանավորիր QR կոդը (կամ մուտքագրիր բանալին ձեռքով)։</li>
+        <li>Գրիր հավելվածում երևացող 6 նիշանոց կոդը։</li>
+      </ol>
+      <div class="ac-qr-row">
+        <img class="ac-qr" alt="2FA QR կոդ" data-tfa-qr width="180" height="180">
+        <div class="ac-secret">
+          <span class="ac-muted">Բանալին ձեռքով մուտքագրելու համար</span>
+          <code data-tfa-secret></code>
+          <button class="btn" type="button" data-copy-secret>Պատճենել բանալին</button>
+        </div>
+      </div>
+      <form class="ac-inline" data-tfa-confirm novalidate>
+        <label class="ac-field">
+          <span>Կոդը հավելվածից</span>
+          <input name="code" class="ac-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" required>
+        </label>
+        <div class="ac-actions">
+          <button class="btn btn-primary" type="submit">Հաստատել ու միացնել</button>
+          <button class="btn" type="button" data-tfa-cancel>Չեղարկել</button>
+        </div>
+      </form>
+    </div>
+
+    {# backup codes, shown once #}
+    <div class="ac-panel" data-panel="codes" hidden>
+      <div class="ac-done">✓ 2FA-ն միացված է</div>
+      <p><b>Պահիր այս backup կոդերը</b> ապահով տեղում։ Եթե հեռախոսդ կորցնես, կմտնես դրանցով։ Ամեն կոդ աշխատում է մեկ անգամ, և դրանք <b>այլևս ցույց չեն տրվի</b>։</p>
+      <ul class="ac-codes" data-tfa-codes></ul>
+      <div class="ac-actions">
+        <button class="btn" type="button" data-codes-copy>Պատճենել</button>
+        <button class="btn" type="button" data-codes-download>Ներբեռնել (.txt)</button>
+        <button class="btn btn-primary" type="button" data-codes-done>Պահեցի</button>
+      </div>
+    </div>
+
+    {# on: disable #}
+    <div class="ac-panel" data-panel="on" {% if not u.totp_enabled %}hidden{% endif %}>
+      <p class="ac-ok">✓ Հաշիվդ պաշտպանված է երկքայլ նույնականացմամբ։</p>
+      <button class="btn btn-danger" type="button" data-tfa-disable-open>Անջատել 2FA-ն</button>
+      <form class="ac-inline" data-tfa-disable hidden novalidate>
+        <p class="ac-muted">Անջատելու համար հաստատիր գաղտնաբառով և հավելվածի կոդով (կամ backup կոդով)։</p>
+        <label class="ac-field"><span>Գաղտնաբառ</span><input name="password" type="password" autocomplete="current-password" required></label>
+        <label class="ac-field"><span>Կոդ</span><input name="code" autocomplete="one-time-code" maxlength="9" required></label>
+        <div class="ac-actions">
+          <button class="btn btn-danger" type="submit">Անջատել</button>
+          <button class="btn" type="button" data-tfa-disable-cancel>Չեղարկել</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  {# ---------- password ---------- #}
+  <section class="card ac-card" aria-labelledby="pw-title">
+    <div class="ac-card-head">
+      <div class="ac-ic tint tint-violet" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+      </div>
+      <div>
+        <h2 id="pw-title">Գաղտնաբառ</h2>
+        <p class="ac-muted">Փոխելուց հետո մյուս բոլոր սարքերից դուրս կգաս։</p>
+      </div>
+    </div>
+    <div class="alert ac-err" role="alert" hidden></div>
+    <p class="ac-ok" data-pw-ok hidden>✓ Գաղտնաբառը փոխված է։</p>
+    <form class="ac-inline ac-grid" data-pw-form novalidate>
+      <label class="ac-field"><span>Ներկա գաղտնաբառ</span><input name="old_password" type="password" autocomplete="current-password" required></label>
+      <label class="ac-field"><span>Նոր գաղտնաբառ</span><input name="new_password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required><small>Առնվազն 8 նիշ</small></label>
+      <label class="ac-field" data-pw-code {% if not u.totp_enabled %}hidden{% endif %}><span>2FA կոդ</span><input name="code" autocomplete="one-time-code" maxlength="9"></label>
+      <div class="ac-actions"><button class="btn btn-primary" type="submit">Փոխել գաղտնաբառը</button></div>
+    </form>
+  </section>
+
+  {# ---------- sessions ---------- #}
+  <section class="card ac-card" aria-labelledby="ses-title">
+    <div class="ac-card-head">
+      <div class="ac-ic tint tint-orange" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5M15 12H3"/></svg>
+      </div>
+      <div>
+        <h2 id="ses-title">Մուտքեր</h2>
+        <p class="ac-muted">Եթե կասկածում ես, որ ուրիշ սարքում քո հաշիվը բաց է, դուրս արի բոլորից։</p>
+      </div>
+    </div>
+    <div class="ac-actions">
+      <button class="btn" type="button" data-logout>Դուրս գալ</button>
+      <button class="btn btn-danger" type="button" data-logout-all>Դուրս գալ բոլոր սարքերից</button>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ asset('js/account.js') }}"></script>
+{% endblock %}

@@ -335,7 +335,7 @@ Instagram API-ին իրական միացումը (`instagram_client.py`) կան�
 - [x] GitHub repo՝ https://github.com/LevonAghakaryan/naiva-dashboard (branch `main`)
 - [ ] Ստեղծել Meta Developer app և պատրաստվել App Review-ին
 - [ ] Ընտրել վերջնական անունը և դոմենը
-- [ ] Auth (login/գրանցում) — մինչ այդ `/auth/instagram/*`-ը աշխատում է «տեղական տիրոջ» համար, public deploy-ից առաջ պարտադիր
+- [~] Auth (login/գրանցում) — **API-ն պատրաստ է (2026-12-06)**՝ `/auth/*` (JWT RS256 + TOTP 2FA, README «Auth», `tests/test_auth.py`, migration `2026-12-06_auth.sql`)։ Մնում է՝ login/գրանցման էջեր (UI), էջերն ու `/api/*`-ը `get_current_active_user`-ին կապել (հիմա դեռ «առաջին ig_account»), `/auth/instagram/*`-ը կապել մուտք գործած user-ին, rate limiter-ը Redis-ի տեղափոխել։ Public deploy-ից առաջ պարտադիր
 - [x] Instagram միացում (OAuth, Unified login) + sync — կոդը պատրաստ է (2026-11-20). `instagram_graph.py`, `instagram_service.py`, `instagram_repository.py`, `instagram_api.py`, `scripts/sync_instagram.py` (գիշերային), թեստեր՝ `tests/` (`pytest`)։ Meta app-ը ստեղծված է (Development)։ Լոկալ ստուգում token-ով՝ `scripts/instagram_local.py`։ Մնում է `.env`-ի `META_*`-ը, `instagram_manage_insights` թույլտվությունը և Redirect URI-ն
 
 ## 13. Ինչպես աշխատել Claude-ի հետ

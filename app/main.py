@@ -5,8 +5,10 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.auth_cookies import set_access_cookie
 from app.routers import (
     analytics_api,
+    auth_api,
     bots_api,
     competitor_api,
     finance_api,
@@ -18,6 +20,7 @@ from app.routers import (
     pages,
     webhooks_api,
 )
+from app.services.auth_service import AuthError
 from app.services.bots_service import AiUnavailable, BotsInvalid, BotsNotFound, ProRequired
 from app.services.competitor_service import CompetitorInvalid, CompetitorNotFound
 from app.services.finance_service import FinanceInvalid, FinanceNotFound
@@ -42,8 +45,20 @@ logging.getLogger("uvicorn.error").info(
     bool(settings.instagram_account_id.strip()), bool(settings.instagram_access_token.strip()),
     settings.graph_api_version)
 
+@app.middleware("http")
+async def _renew_access_cookie(request: Request, call_next):
+    """A dependency renewed an expired access token from the refresh cookie → store it."""
+    response = await call_next(request)
+    token = getattr(request.state, "renewed_access_token", None)
+    if token:
+        set_access_cookie(response, token)
+    return response
+
+
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
+app.include_router(auth_api.router)
+app.include_router(auth_api.web_router)
 app.include_router(analytics_api.router)
 app.include_router(finance_api.router)
 app.include_router(competitor_api.router)
@@ -55,6 +70,12 @@ app.include_router(instagram_api.router)
 app.include_router(instagram_live_api.router)
 app.include_router(webhooks_api.router)
 app.include_router(pages.router)
+
+
+@app.exception_handler(AuthError)
+def _auth_error(_: Request, exc: AuthError):
+    headers = {"WWW-Authenticate": "Bearer"} if exc.status == 401 else None
+    return JSONResponse(status_code=exc.status, content={"detail": str(exc)}, headers=headers)
 
 
 @app.exception_handler(FinanceNotFound)

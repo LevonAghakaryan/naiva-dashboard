@@ -1,4 +1,4 @@
--- Creatorly — MySQL 8 schema (v1.3)
+-- Creatorly — MySQL 8 schema (v1.5)
 -- v1.1: + audience_online_hours, + ai_usage, + ai_messages.blocks
 -- v1.2: account_daily_stats + follows/unfollows/engagement columns, + account_period_stats,
 --       post_stats + reposts/follows (db/migrations/2026-11-11_instagram_v2.sql)
@@ -8,6 +8,7 @@
 -- v1.4: inbox & automations — bot_rules config/status/stats, conversations bot_paused/source_*,
 --       messages type/payload/rule_id, bot_runs steps, contacts email, + ai_settings, + webhook_events,
 --       ai_usage per account/conversation (2026-12-01_inbox_bots.sql)
+-- v1.5: auth — users + username/is_active/role/token_version/totp_*, + backup_codes (2026-12-06_auth.sql)
 -- utf8mb4 for Armenian text and emoji in DMs/captions
 
 SET NAMES utf8mb4;
@@ -18,13 +19,29 @@ USE creatorly;
 
 CREATE TABLE users (
   id            BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  email         VARCHAR(255) NOT NULL UNIQUE,
-  password_hash VARCHAR(255) NOT NULL,
+  username      VARCHAR(32) NOT NULL UNIQUE,         -- ^[a-zA-Z0-9_]{3,32}$, never "@"
+  email         VARCHAR(255) NOT NULL UNIQUE,        -- lowercase
+  password_hash VARCHAR(255) NOT NULL,               -- bcrypt
   name          VARCHAR(120) NOT NULL,
   plan          ENUM('free','pro','business') NOT NULL DEFAULT 'free',
   timezone      VARCHAR(64) NOT NULL DEFAULT 'Asia/Yerevan',
+  is_active     TINYINT(1) NOT NULL DEFAULT 1,
+  role          ENUM('user','moderator','admin') NOT NULL DEFAULT 'user',
+  token_version INT NOT NULL DEFAULT 0,              -- +1 invalidates every refresh token
+  totp_secret   TEXT NULL,                           -- Fernet-encrypted (TOTP_ENCRYPTION_KEY)
+  totp_enabled  TINYINT(1) NOT NULL DEFAULT 0,
+  totp_last_used_step INT NULL,                      -- blocks replaying a TOTP code
   created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE TABLE backup_codes (                         -- 2FA one-time recovery codes (hash only)
+  id         BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id    BIGINT UNSIGNED NOT NULL,
+  code_hash  VARCHAR(255) NOT NULL,
+  used_at    DATETIME NULL,
+  KEY ix_backup_codes_user (user_id),
+  CONSTRAINT fk_backup_codes_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 CREATE TABLE ig_accounts (

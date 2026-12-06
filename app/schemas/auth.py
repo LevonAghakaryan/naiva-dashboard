@@ -1,0 +1,107 @@
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, EmailStr, Field, field_validator
+
+from core.security import PASSWORD_MAX_BYTES
+
+
+def _password_bytes(v: str) -> str:
+    if len(v.encode()) > PASSWORD_MAX_BYTES:
+        raise ValueError(f"password must be at most {PASSWORD_MAX_BYTES} bytes")
+    return v
+
+
+class RegisterIn(BaseModel):
+    username: str = Field(pattern=r"^[a-zA-Z0-9_]{3,32}$")  # no "@": login tells email from username by it
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=72)
+
+    _pw = field_validator("password")(_password_bytes)
+
+
+class UserOut(BaseModel):
+    id: int
+    username: str
+    email: str
+
+
+class MeOut(UserOut):
+    role: str
+    totp_enabled: bool
+
+
+class TokenPair(BaseModel):
+    access_token: str
+    refresh_token: str
+    token_type: Literal["bearer"] = "bearer"
+
+
+class TwoFactorRequired(BaseModel):
+    requires_2fa: Literal[True] = True
+    temp_token: str
+
+
+class AccessToken(BaseModel):
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+
+
+class Login2faIn(BaseModel):
+    temp_token: str
+    code: str = Field(min_length=6, max_length=20, description="6-digit TOTP code or a backup code")
+
+
+class RefreshIn(BaseModel):
+    refresh_token: str
+
+
+class PasswordChangeIn(BaseModel):
+    old_password: str = Field(max_length=72)
+    new_password: str = Field(min_length=8, max_length=72)
+    code: str | None = Field(default=None, description="required when 2FA is enabled")
+
+    _pw = field_validator("new_password")(_password_bytes)
+
+
+class CodeIn(BaseModel):
+    code: str = Field(min_length=6, max_length=20)
+
+
+class TwoFaDisableIn(BaseModel):
+    password: str = Field(max_length=72)
+    code: str = Field(min_length=6, max_length=20)
+
+
+class TwoFaSetupOut(BaseModel):
+    qr_png_base64: str
+    secret: str
+    otpauth_url: str
+
+
+class BackupCodesOut(BaseModel):
+    totp_enabled: bool
+    backup_codes: list[str]
+
+
+class OkOut(BaseModel):
+    ok: bool = True
+
+
+# ---------- web pages (cookies instead of tokens in the body)
+class WebLoginIn(BaseModel):
+    login: str = Field(min_length=1, max_length=255, description="username or email")
+    password: str = Field(min_length=1, max_length=72)
+
+
+class WebLogin2faIn(BaseModel):
+    temp_token: str
+    code: str = Field(min_length=6, max_length=20)
+
+
+class WebLoginOut(BaseModel):
+    """ok → cookies are set; requires_2fa → send temp_token + code to /auth/web/login/2fa."""
+    ok: bool
+    requires_2fa: bool = False
+    temp_token: str | None = None

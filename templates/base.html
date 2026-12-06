@@ -44,15 +44,29 @@
     </nav>
 
     <div class="sidebar-bottom">
-      <span class="nav-item is-disabled" title="Շուտով">
+      {% if current_user %}
+      <a class="nav-item{% if active == 'account' %} is-active{% endif %}" href="/account"{% if active == 'account' %} aria-current="page"{% endif %}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
         <span>Կարգավորումներ</span>
-      </span>
+        {% if not current_user.totp_enabled %}<span class="nav-reco" title="Խորհուրդ ենք տալիս միացնել 2FA-ն">2FA</span>{% endif %}
+      </a>
+      {% else %}
+      <a class="btn btn-primary nav-login" href="/login">Մուտք</a>
+      {% endif %}
       <div class="th-seg" role="group" aria-label="Թեմա">
         <button type="button" data-theme-set="light" aria-pressed="true"><span aria-hidden="true">☀</span> Բաց</button>
         <button type="button" data-theme-set="dark" aria-pressed="false"><span aria-hidden="true">☾</span> Մուգ</button>
       </div>
 
+      {% if not account and current_user %}
+      <a class="user-card" href="/account">
+        <div class="avatar" aria-hidden="true">{{ current_user.username[:1] | upper }}</div>
+        <div class="user-meta">
+          <div class="user-name">{{ current_user.username }}</div>
+          <div class="user-sub">Instagram-ը միացված չէ</div>
+        </div>
+      </a>
+      {% endif %}
       {% if account %}
       <div class="user-card">
         <div class="avatar" aria-hidden="true">{{ (user_name or account.username)[:1] }}</div>
@@ -72,7 +86,12 @@
         <span class="logo-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg></span>
         <span class="logo-text">{{ app_name }}</span>
       </a>
-      <button type="button" class="th-round" data-theme-toggle aria-label="Միացնել մուգ ռեժիմը">☾</button>
+      <div class="m-top-actions">
+        <button type="button" class="th-round" data-theme-toggle aria-label="Միացնել մուգ ռեժիմը">☾</button>
+        <a class="th-round m-account{% if current_user and not current_user.totp_enabled %} has-reco{% endif %}" href="{{ '/account' if current_user else '/login' }}" aria-label="{{ 'Կարգավորումներ' if current_user else 'Մուտք' }}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        </a>
+      </div>
     </div>
     {% block content %}{% endblock %}
   </main>

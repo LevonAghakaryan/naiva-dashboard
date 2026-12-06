@@ -58,7 +58,7 @@ class InstagramRepository:
         email = f"ig-{ig_user_id}@creatorly.local"
         user = self.db.scalar(select(User).where(User.email == email))
         if user is None:
-            user = User(email=email, password_hash="!no-login-yet", name=name[:120])
+            user = User(username=f"ig_{ig_user_id}"[:32], email=email, password_hash="!no-login-yet", name=name[:120])
             self.db.add(user)
             self.db.flush()
         return user

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="hy">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if mode == "login" %}Մուտք{% else %}Գրանցում{% endif %} · {{ app_name }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Armenian:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="{{ asset('js/theme.js') }}"></script>
+  <link rel="stylesheet" href="{{ asset('css/theme.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/main.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/auth.css') }}">
+</head>
+<body class="au-body" data-mode="{{ mode }}" data-next="{{ next_url }}">
+<header class="au-top">
+  <a class="au-logo" href="/" aria-label="{{ app_name }} — գլխավոր">
+    <span class="au-mark" aria-hidden="true">C</span><span>{{ app_name }}</span>
+  </a>
+  <button type="button" class="th-round" data-theme-toggle aria-label="Միացնել մուգ ռեժիմը">☾</button>
+</header>
+
+<main class="au-main">
+  <div class="au-card card">
+    {% if mode == "login" %}
+    {# ---------- step 1: login + password ---------- #}
+    <form id="step-login" class="au-step" novalidate>
+      <h1>Բարի վերադարձ</h1>
+      <p class="au-sub">Մուտք գործիր քո հաշիվ</p>
+      <div class="alert au-err" role="alert" hidden></div>
+      <label class="au-field">
+        <span>Username կամ email</span>
+        <input name="login" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+      </label>
+      <label class="au-field">
+        <span>Գաղտնաբառ</span>
+        <span class="au-pw">
+          <input name="password" type="password" autocomplete="current-password" required>
+          <button type="button" class="icon-btn" data-pw-toggle aria-label="Ցույց տալ գաղտնաբառը">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </span>
+      </label>
+      <button class="btn btn-primary au-submit" type="submit">Մուտք</button>
+      <p class="au-alt">Հաշիվ չունե՞ս։ <a href="/register">Գրանցվիր</a></p>
+    </form>
+
+    {# ---------- step 2: TOTP or backup code ---------- #}
+    <form id="step-2fa" class="au-step" novalidate hidden>
+      <div class="au-icon tint tint-blue" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 2l7 4v6c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>
+      </div>
+      <h1>Երկքայլ ստուգում</h1>
+      <p class="au-sub" data-hint-totp>Մուտքագրիր authenticator հավելվածի 6 նիշանոց կոդը</p>
+      <p class="au-sub" data-hint-backup hidden>Մուտքագրիր պահած backup կոդերից մեկը (օր.՝ ABCD-EFGH)։ Ամեն կոդ աշխատում է մեկ անգամ։</p>
+      <div class="alert au-err" role="alert" hidden></div>
+      <label class="au-field">
+        <span class="visually-hidden">Կոդ</span>
+        <input name="code" class="au-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" required>
+      </label>
+      <button class="btn btn-primary au-submit" type="submit">Հաստատել</button>
+      <div class="au-links">
+        <button type="button" class="au-link" data-backup-toggle>Օգտագործել backup կոդ</button>
+        <button type="button" class="au-link" data-back>← Հետ</button>
+      </div>
+    </form>
+
+    {% else %}
+    {# ---------- register ---------- #}
+    <form id="step-register" class="au-step" novalidate>
+      <h1>Ստեղծիր հաշիվ</h1>
+      <p class="au-sub">Մեկ րոպե, և կարող ես միացնել Instagram-ը</p>
+      <div class="alert au-err" role="alert" hidden></div>
+      <label class="au-field">
+        <span>Username</span>
+        <input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus
+               pattern="[A-Za-z0-9_]{3,32}" maxlength="32">
+        <small>3–32 նիշ՝ լատինատառ, թվեր կամ _</small>
+      </label>
+      <label class="au-field">
+        <span>Email</span>
+        <input name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" required maxlength="255">
+      </label>
+      <label class="au-field">
+        <span>Գաղտնաբառ</span>
+        <span class="au-pw">
+          <input name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="72">
+          <button type="button" class="icon-btn" data-pw-toggle aria-label="Ցույց տալ գաղտնաբառը">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </span>
+        <small>Առնվազն 8 նիշ</small>
+      </label>
+      <button class="btn btn-primary au-submit" type="submit">Ստեղծել հաշիվ</button>
+      <p class="au-alt">Արդեն հաշիվ ունե՞ս։ <a href="/login">Մուտք գործիր</a></p>
+    </form>
+
+    {# ---------- after register: 2FA is offered, never required ---------- #}
+    <div id="step-offer" class="au-step" hidden>
+      <div class="au-icon tint tint-green" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 2l7 4v6c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>
+      </div>
+      <h1>Հաշիվը պատրաստ է 🎉</h1>
+      <p class="au-sub">Խորհուրդ ենք տալիս միացնել <b>երկքայլ նույնականացումը (2FA)</b>։ Նույնիսկ եթե գաղտնաբառդ ինչ-որ մեկն իմանա, առանց քո հեռախոսի նա չի կարողանա մտնել։</p>
+      <ul class="au-perks">
+        <li>Տևում է 2 րոպե</li>
+        <li>Պետք է Google Authenticator կամ նման հավելված</li>
+        <li>Կարող ես միացնել նաև հետո՝ «Կարգավորումներ»-ից</li>
+      </ul>
+      <a class="btn btn-primary au-submit" href="/account?setup=2fa">Միացնել 2FA-ն</a>
+      <a class="btn au-later" href="/home">Հետո</a>
+    </div>
+    {% endif %}
+  </div>
+</main>
+
+<script src="{{ asset('js/auth.js') }}"></script>
+</body>
+</html>

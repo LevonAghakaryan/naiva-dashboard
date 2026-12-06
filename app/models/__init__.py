@@ -7,6 +7,7 @@ from app.models.analytics import (
     Post,
     PostStats,
 )
+from app.models.backup_code import BackupCode
 from app.models.competitor import Competitor, CompetitorDailyStats, CompetitorPost
 from app.models.finance import Category, Deal, Transaction
 from app.models.ig_account import IgAccount
@@ -32,6 +33,7 @@ __all__ = [
     "AiUsage",
     "WebhookEvent",
     "User",
+    "BackupCode",
     "IgAccount",
     "AccountDailyStats",
     "AccountPeriodStats",

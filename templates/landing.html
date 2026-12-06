@@ -68,7 +68,7 @@
 <div style="margin-left: auto; display: flex; gap: 8px; align-items: center">
 <button type="button" class="th-btn" data-theme-toggle aria-label="Միացնել մուգ ռեժիմը">☾</button>
 <a href="{{ enter }}" class="btn ghost">Մուտք</a>
-<a href="{{ enter }}" class="btn pri hide-m">Գրանցվել</a>
+<a href="{{ register_url }}" class="btn pri hide-m">Գրանցվել</a>
 </div>
 </div>
 </header>
@@ -81,7 +81,7 @@
 <span class="pill-new rv"><span class="dot-live"></span>Instagram բլոգերների համար</span>
 <h1 class="h1 rv" style="margin: 0; font-size: 54px; font-weight: 800; letter-spacing: -1.6px; line-height: 1.06">Քո Instagram-ի<br><span class="rot" aria-label="վիճակագրությունը, մրցակիցներն ու եկամուտը"><span>վիճակագրությունը</span><span>մրցակիցները</span><span>եկամուտը</span></span><br>մեկ տեղում</h1>
 <p class="lead rv">Տես, թե որ փոստերն են աշխատում ու ինչու, համեմատիր քեզ քո ոլորտի մրցակիցների հետ ու հետևիր, թե որքան ես վաստակում ամեն ամիս։ Ամեն ինչ հասկանալի գրաֆիկներով։</p>
-<div class="rv" style="display: flex; gap: 10px; flex-wrap: wrap"><a href="{{ enter }}" class="btn pri shine" style="min-height: 52px; padding: 0 26px; font-size: 15px">Սկսել հիմա →</a><a href="#pricing" class="btn glass" style="min-height: 52px; padding: 0 22px; font-size: 15px">Տեսնել գները</a></div>
+<div class="rv" style="display: flex; gap: 10px; flex-wrap: wrap"><a href="{{ register_url }}" class="btn pri shine" style="min-height: 52px; padding: 0 26px; font-size: 15px">Սկսել հիմա →</a><a href="#pricing" class="btn glass" style="min-height: 52px; padding: 0 22px; font-size: 15px">Տեսնել գները</a></div>
 <div class="rv" style="display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--c-475569); font-weight: 600">
 <span style="display: inline-flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path><path d="M9 12l2 2 4-4"></path></svg>Meta-ի պաշտոնական API</span>
 <span style="display: inline-flex; align-items: center; gap: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>Instagram-ի գաղտնաբառդ մեզ պետք չէ</span>
@@ -168,7 +168,7 @@
 {% if pop %}<span style="position: absolute; top: -13px; left: 50%; transform: translateX(-50%); font-size: 12px; font-weight: 800; color: #fff; background: linear-gradient(90deg, #DB2777, #7C3AED); padding: 5px 12px; border-radius: 999px; white-space: nowrap">★ Ամենապահանջվածը</span>{% endif %}
 <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 15px; font-weight: 800; letter-spacing: .2px; {% if pop %}background: linear-gradient(90deg, #DB2777, #7C3AED); -webkit-background-clip: text; background-clip: text; color: transparent{% else %}color: var(--c-334155){% endif %}">{{ name }}</span><span style="font-size: 14px; color: var(--c-5b6577)">{{ for_ }}</span></div>
 <div style="display: flex; align-items: baseline; gap: 6px"><span style="font-size: 40px; font-weight: 800; letter-spacing: -1px; white-space: nowrap">{{ price }}</span><span style="font-size: 14px; color: var(--c-5b6577); white-space: nowrap">/ ամիս</span></div>
-<a href="{{ enter }}" style="font: inherit; font-size: 15px; font-weight: 700; min-height: 48px; border-radius: 14px; display: flex; align-items: center; justify-content: center; {% if pop %}background: linear-gradient(135deg, #7C3AED, #2563EB); color: #fff; box-shadow: 0 10px 22px rgba(79,70,229,.3){% else %}background: var(--c-f1f5f9); color: var(--c-0f172a){% endif %}">{% if pop %}Ընտրել «{{ name }}»-ն{% else %}Ընտրել{% endif %}</a>
+<a href="{{ register_url }}" style="font: inherit; font-size: 15px; font-weight: 700; min-height: 48px; border-radius: 14px; display: flex; align-items: center; justify-content: center; {% if pop %}background: linear-gradient(135deg, #7C3AED, #2563EB); color: #fff; box-shadow: 0 10px 22px rgba(79,70,229,.3){% else %}background: var(--c-f1f5f9); color: var(--c-0f172a){% endif %}">{% if pop %}Ընտրել «{{ name }}»-ն{% else %}Ընտրել{% endif %}</a>
 <div style="height: 1px; background: var(--c-eef1f5)"></div>
 <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px">
 {% for y, t in fl %}<li style="display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.45"><span style="width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; flex: none; margin-top: 1px; {% if y %}background: var(--c-dcfce7); color: var(--c-047857){% else %}background: var(--c-f1f5f9); color: #94A3B8{% endif %}">{{ icon("M5 12l5 5L20 7" if y else "M6 6l12 12M18 6L6 18", 12, "3") }}</span><span style="color: {{ 'var(--c-0f172a)' if y else '#94A3B8' }}">{% if not y %}<span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Չկա՝ </span>{% endif %}{{ t }}</span></li>{% endfor %}
@@ -194,7 +194,7 @@
 <div style="border-radius: 28px; padding: 44px 32px; background: linear-gradient(135deg, #DB2777 0%, #7C3AED 45%, #2563EB 100%); color: #fff; display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center">
 <h2 class="h2" style="color: #fff">Պատրաստ ե՞ս սկսել</h2>
 <p style="margin: 0; font-size: 16px; opacity: .9; max-width: 520px; line-height: 1.6">Գրանցվիր մեկ րոպեում, կապիր Instagram-ը ու տես քո առաջին ամփոփումը։</p>
-<a href="{{ enter }}" class="btn" style="min-height: 50px; padding: 0 26px; font-size: 15px; border-color: transparent; background: #fff; color: #4338CA">Ստեղծել հաշիվ →</a>
+<a href="{{ register_url }}" class="btn" style="min-height: 50px; padding: 0 26px; font-size: 15px; border-color: transparent; background: #fff; color: #4338CA">Ստեղծել հաշիվ →</a>
 </div>
 </div>
 </section>
