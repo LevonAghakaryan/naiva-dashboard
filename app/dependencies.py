@@ -1,11 +1,13 @@
 from collections.abc import Callable, Iterator
 
 import jwt
-from fastapi import Depends, HTTPException, Request
+from fastapi import BackgroundTasks, Depends, HTTPException, Request
 from fastapi.security import OAuth2PasswordBearer
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth_cookies import ACCESS_COOKIE, REFRESH_COOKIE
+from app.integrations import email_sender
 from app.models import IgAccount, User
 from app.repositories.analytics_repository import AnalyticsRepository
 from app.repositories.auth_repository import AuthRepository
@@ -23,7 +25,9 @@ from app.services.inbox_service import InboxService
 from core import security
 from core.database import SessionLocal
 
-NO_ACCOUNT_MESSAGE = "Բազայում Instagram հաշիվ չկա։ Գործարկեք scripts/seed.py-ը դեմո տվյալների համար։"
+NO_ACCOUNT_MESSAGE = "Instagram-ը միացված չէ։ Միացրու այն, որ օգտվես այս հնարավորությունից։"
+# Stand-in account of a user without Instagram (see empty_ig_account). "demo_" = never sent to Instagram.
+EMPTY_PREFIX = "demo_noaccount_"
 
 
 def get_db() -> Iterator[Session]:
@@ -41,8 +45,9 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login", auto_error=False)
 _UNAUTHORIZED = {"WWW-Authenticate": "Bearer"}
 
 
-def get_auth_service(db: Session = Depends(get_db)) -> AuthService:
-    return AuthService(AuthRepository(db))
+def get_auth_service(background: BackgroundTasks, db: Session = Depends(get_db)) -> AuthService:
+    # Emails go out after the response, so a slow mail server never delays the page.
+    return AuthService(AuthRepository(db), mailer=lambda mail: background.add_task(email_sender.send, mail))
 
 
 def _access_payload(token: str | None) -> dict | None:
@@ -111,15 +116,39 @@ def require_role(*roles: str) -> Callable[..., User]:
     return checker
 
 
-def get_optional_ig_account(db: Session = Depends(get_db)) -> IgAccount | None:
-    """Until auth exists, the current account is the first one in the DB."""
-    return AnalyticsRepository(db).get_current_account()
+def user_ig_account(db: Session, user: User) -> IgAccount | None:
+    """The user's Instagram account (one per user for now; plans with more come later)."""
+    return db.scalar(select(IgAccount).where(IgAccount.user_id == user.id).order_by(IgAccount.id).limit(1))
 
 
-def get_current_ig_account(account: IgAccount | None = Depends(get_optional_ig_account)) -> IgAccount:
+def get_optional_ig_account(user: User = Depends(get_current_active_user),
+                            db: Session = Depends(get_db)) -> IgAccount | None:
+    return user_ig_account(db, user)
+
+
+def empty_ig_account(user: User) -> IgAccount:
+    """Stands in for a user who hasn't connected Instagram: pages render with zeros, so they can
+    see what's there. Never saved (id 0 matches no rows); the "demo_" prefix keeps every code path
+    away from the Instagram API. Writes are refused by get_connected_ig_account."""
+    return IgAccount(id=0, user_id=user.id, ig_user_id=f"{EMPTY_PREFIX}{user.id}", username=user.username,
+                     access_token="", followers_count=0, media_count=0)
+
+
+def get_current_ig_account(user: User = Depends(get_current_active_user),
+                           account: IgAccount | None = Depends(get_optional_ig_account)) -> IgAccount:
+    """Reading pages: the user's account, or the empty stand-in (zeros) when none is connected."""
+    return account if account is not None else empty_ig_account(user)
+
+
+def get_connected_ig_account(account: IgAccount | None = Depends(get_optional_ig_account)) -> IgAccount:
+    """Anything that changes Instagram-side data (bots, replies, competitors, sync) needs a real account."""
     if account is None:
-        raise HTTPException(status_code=404, detail=NO_ACCOUNT_MESSAGE)
+        raise HTTPException(status_code=409, detail=NO_ACCOUNT_MESSAGE)
     return account
+
+
+def require_connected_ig(_: IgAccount = Depends(get_connected_ig_account)) -> None:
+    """Route-level guard: dependencies=[Depends(require_connected_ig)]."""
 
 
 def get_analytics_service(
@@ -131,10 +160,10 @@ def get_analytics_service(
 
 def get_finance_service(
     db: Session = Depends(get_db),
-    account: IgAccount = Depends(get_current_ig_account),
+    user: User = Depends(get_current_active_user),
 ) -> FinanceService:
-    # Finance belongs to the user, not to one Instagram account.
-    return FinanceService(FinanceRepository(db), account.user_id)
+    # Finance belongs to the user, not to an Instagram account: it works without Instagram.
+    return FinanceService(FinanceRepository(db), user.id)
 
 
 def get_competitor_service(
@@ -164,7 +193,7 @@ def get_home_service(
 ) -> HomeService:
     return HomeService(
         AnalyticsService(AnalyticsRepository(db), account),
-        FinanceService(FinanceRepository(db), account.user_id),
+        FinanceService(FinanceRepository(db), account.user_id),  # = the logged-in user
         CompetitorService(CompetitorRepository(db), AnalyticsRepository(db), account),
         FinanceRepository(db),
     )

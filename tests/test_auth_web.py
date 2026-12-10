@@ -5,16 +5,20 @@ import pyotp
 import pytest
 
 from app.auth_cookies import ACCESS_COOKIE, REFRESH_COOKIE
-from tests.test_auth import PASSWORD, client, clock, jwt_keys  # noqa: F401  (fixtures)
+from tests.test_auth import PASSWORD, client, clock, jwt_keys, last_link  # noqa: F401  (fixtures)
 
 
 def web_register(client, username="anna", email="anna@example.com"):
-    return client.post("/auth/web/register", json={"username": username, "email": email, "password": PASSWORD})
+    """Registers on the page, then opens the link from the email (which logs in). Returns that response."""
+    r = client.post("/auth/web/register", json={"username": username, "email": email, "password": PASSWORD})
+    assert r.status_code == 201 and r.json()["email_verified"] is False
+    assert not r.headers.get_list("set-cookie")  # not logged in before the link
+    return client.get(f"/verify-email?token={last_link(email, '/verify-email')}")
 
 
-def test_register_logs_in_with_httponly_cookies(client):
+def test_verification_link_logs_in_with_httponly_cookies(client):
     r = web_register(client)
-    assert r.status_code == 201
+    assert r.status_code == 200 and "Email-ը հաստատված է" in r.text
     set_cookie = " ".join(r.headers.get_list("set-cookie")).lower()
     assert ACCESS_COOKIE in set_cookie and REFRESH_COOKIE in set_cookie
     assert "httponly" in set_cookie and "samesite=lax" in set_cookie

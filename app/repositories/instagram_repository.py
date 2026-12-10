@@ -21,6 +21,12 @@ from app.models import (
 )
 
 DEMO_PREFIX = "demo_"  # scripts/seed.py: demo accounts have ig_user_id "demo_…"
+NO_LOGIN = "!no-login-yet"  # password_hash of owner_for's placeholder users: nobody can log in as them
+
+
+def is_placeholder(user: User) -> bool:
+    """Created by owner_for before auth existed; its account may be claimed by a real user."""
+    return user.password_hash == NO_LOGIN and user.email.endswith("@creatorly.local")
 
 STAT_FIELDS = ("views", "reach", "likes", "comments", "saves", "shares", "reposts", "follows")
 
@@ -40,6 +46,24 @@ class InstagramRepository:
     def account_by_ig_id(self, ig_user_id: str) -> IgAccount | None:
         return self.db.scalar(select(IgAccount).where(IgAccount.ig_user_id == ig_user_id))
 
+    def accounts_of(self, user_id: int) -> list[IgAccount]:
+        return list(self.db.scalars(select(IgAccount).where(IgAccount.user_id == user_id)))
+
+    def hand_over(self, old: User, new: User) -> None:
+        """A placeholder owner's Instagram account + its user-level data (competitors, finance, AI usage)
+        move to the real user, then the placeholder is deleted. The caller commits."""
+        from sqlalchemy import update
+
+        from app.models import AiUsage, Category, Competitor, Deal, Transaction
+        mine = set(self.db.scalars(select(Competitor.username).where(Competitor.user_id == new.id)))
+        if mine:  # same competitor on both sides: keep the new user's row
+            self.db.execute(delete(Competitor).where(Competitor.user_id == old.id, Competitor.username.in_(mine)))
+        for model in (IgAccount, Competitor, Category, Deal, Transaction, AiUsage):
+            self.db.execute(update(model).where(model.user_id == old.id).values(user_id=new.id))
+        self.db.flush()
+        self.db.delete(old)
+        self.db.flush()
+
     def get_account(self, account_id: int) -> IgAccount | None:
         return self.db.get(IgAccount, account_id)
 
@@ -58,7 +82,7 @@ class InstagramRepository:
         email = f"ig-{ig_user_id}@creatorly.local"
         user = self.db.scalar(select(User).where(User.email == email))
         if user is None:
-            user = User(username=f"ig_{ig_user_id}"[:32], email=email, password_hash="!no-login-yet", name=name[:120])
+            user = User(username=f"ig_{ig_user_id}"[:32], email=email, password_hash=NO_LOGIN, name=name[:120])
             self.db.add(user)
             self.db.flush()
         return user

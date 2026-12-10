@@ -19,7 +19,7 @@
     <div class="avatar ac-avatar" aria-hidden="true">{{ u.username[:1] | upper }}</div>
     <div class="ac-who">
       <div class="ac-name">{{ u.username }}</div>
-      <div class="ac-mail">{{ u.email }}</div>
+      <div class="ac-mail">{{ u.email }}{% if u.google_sub %} · Google-ը կցված է{% endif %}</div>
     </div>
     <span class="ac-badge {{ 'is-on' if u.totp_enabled else 'is-warn' }}" data-tfa-badge>
       {{ 'Պաշտպանված է 2FA-ով' if u.totp_enabled else '2FA-ն միացված չէ' }}
@@ -114,6 +114,10 @@
         <p class="ac-muted">Փոխելուց հետո մյուս բոլոր սարքերից դուրս կգաս։</p>
       </div>
     </div>
+    {% if not u.password_hash.startswith("$2") %}{# Google-only: no password to type as «current» #}
+    <p class="ac-muted">Դու մտնում ես Google-ով և գաղտնաբառ չունես։ Եթե ուզում ես մտնել նաև գաղտնաբառով, դիր այն
+      <a href="/forgot-password">«Մոռացե՞լ ես գաղտնաբառը»</a> էջով. հղումը կգա {{ u.email }} հասցեին։</p>
+    {% else %}
     <div class="alert ac-err" role="alert" hidden></div>
     <p class="ac-ok" data-pw-ok hidden>✓ Գաղտնաբառը փոխված է։</p>
     <form class="ac-inline ac-grid" data-pw-form novalidate>
@@ -122,6 +126,7 @@
       <label class="ac-field" data-pw-code {% if not u.totp_enabled %}hidden{% endif %}><span>2FA կոդ</span><input name="code" autocomplete="one-time-code" maxlength="9"></label>
       <div class="ac-actions"><button class="btn btn-primary" type="submit">Փոխել գաղտնաբառը</button></div>
     </form>
+    {% endif %}
   </section>
 
   {# ---------- sessions ---------- #}

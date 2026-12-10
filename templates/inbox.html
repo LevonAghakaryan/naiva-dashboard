@@ -22,13 +22,26 @@
   </header>
 
   {% if not account %}
-  <section class="card ib-empty-card">
-    <div class="ib-empty">
-      <span class="ib-empty-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/></svg></span>
-      <p>Միացրու Instagram-ը, որ տեսնես նամակները</p>
-      {% if ig_configured %}<a class="btn btn-primary" href="/auth/instagram/login">Միացնել Instagram-ը</a>
-      {% else %}<button class="btn btn-primary" type="button" disabled title="Instagram-ը կարգավորված չէ (.env)">Միացնել Instagram-ը</button>{% endif %}
-    </div>
+  {# Same layout with nothing in it: the user sees what the page will look like. #}
+  <section class="card ib-box" id="tab-inbox" role="tabpanel" aria-labelledby="tab-btn-inbox">
+    <aside class="ib-list" aria-label="Զրույցներ">
+      <div class="ib-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" placeholder="Որոնել անուն կամ տեքստ…" aria-label="Որոնել անուն կամ տեքստ" disabled>
+      </div>
+      <div class="ib-filters" role="group" aria-label="Ֆիլտրեր">
+        <button type="button" aria-pressed="true" disabled>Բոլորը</button>
+        <button type="button" aria-pressed="false" disabled>Չկարդացած<span class="f-cnt">0</span></button>
+        <button type="button" aria-pressed="false" disabled>Ավտոմատացումից</button>
+      </div>
+      <ul class="cv-list"></ul>
+    </aside>
+    <section class="ib-chat" aria-label="Զրույց">
+      <div class="ib-empty">
+        <span class="ib-empty-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/></svg></span>
+        <p>0 զրույց։ Կցիր Instagram-ը, որ նամակներն այստեղ երևան</p>
+      </div>
+    </section>
   </section>
   {% else %}
 

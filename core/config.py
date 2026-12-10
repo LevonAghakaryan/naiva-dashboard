@@ -43,6 +43,31 @@ class Settings(BaseSettings):
     login_max_failures: int = 5  # failed /auth/login(/2fa) attempts per user and per IP …
     login_failure_window_minutes: int = 15  # … within this window → 429
 
+    # Email (verification after registration, password reset). README «Email».
+    # Links in emails start with this (live: https://your-domain).
+    public_base_url: str = "http://localhost:8000"
+    require_email_verification: bool = True  # false = new users may log in before clicking the link
+    # console = printed to the server log (no setup); smtp = any SMTP server (Mailpit locally:
+    # localhost:1025, inbox at http://localhost:8025); resend = Resend HTTP API (live).
+    email_backend: str = "console"
+    email_from: str = "Creatorly <no-reply@creatorly.local>"
+    smtp_host: str = "localhost"
+    smtp_port: int = 1025
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_starttls: bool = False
+    resend_api_key: str = ""
+    email_verify_hours: int = 24  # the verification link works this long
+    email_reset_minutes: int = 30  # the password reset link works this long
+    email_max_per_window: int = 3  # emails to one address (and from one IP ×3) …
+    email_window_minutes: int = 15  # … within this window; more are refused
+
+    # «Sign in with Google» (console.cloud.google.com → Google Auth Platform → Clients, Web application).
+    # The button is hidden until both are set. The redirect URI must be listed on the client exactly.
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_redirect_uri: str = "http://localhost:8000/auth/google/callback"
+
     # Instagram Graph API (Business Discovery for competitors). Off until Meta App Review:
     # with it off, a new competitor is saved by username only and filled by the nightly sync later.
     instagram_sync: bool = False
@@ -74,6 +99,10 @@ class Settings(BaseSettings):
     @property
     def instagram_configured(self) -> bool:
         return bool(self.meta_app_id and self.meta_app_secret and self.meta_config_id)
+
+    @property
+    def google_configured(self) -> bool:
+        return bool(self.google_client_id.strip() and self.google_client_secret.strip())
 
     @property
     def sqlalchemy_url(self) -> str:

@@ -891,6 +891,8 @@
     state: "Անվտանգության ստուգումը չանցավ կամ ժամկետն անցավ։ Փորձեք նորից։",
     no_account: "Instagram հաշիվ չի ընտրվել, կամ այն Professional (Creator կամ Business) չէ։ Փորձեք նորից։",
     error: "Instagram-ի հետ միանալ չհաջողվեց։ Փորձեք նորից։",
+    taken: "Այս Instagram հաշիվն արդեն միացված է Creatorly-ի մեկ այլ օգտատիրոջ։",
+    limit: "Քո հաշվին արդեն միացված է մեկ Instagram։ Մեկից ավելին հասանելի կլինի փաթեթներով։",
   };
   function showNotice(text, ok) {
     const box = $("#ig-notice");

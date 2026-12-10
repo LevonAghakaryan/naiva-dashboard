@@ -22,6 +22,18 @@ TOKEN = "EAA-tok-456"
 IG_ID = "17841400000000001"
 
 
+def act_as(app, db, user=None):
+    """Skip the login: API/page dependencies see `user` (default: the owner of the first Instagram account)."""
+    from sqlalchemy import select
+
+    from app.dependencies import get_current_active_user, get_optional_user
+    if user is None:
+        user = db.get(models.User, db.scalars(select(models.IgAccount).order_by(models.IgAccount.id)).first().user_id)
+    app.dependency_overrides[get_current_active_user] = lambda: user
+    app.dependency_overrides[get_optional_user] = lambda: user
+    return user
+
+
 @pytest.fixture(autouse=True)
 def _settings(monkeypatch):
     monkeypatch.setattr(settings, "encryption_key", Fernet.generate_key().decode())
@@ -74,6 +86,7 @@ class FakeGraph:
         tail = parsed.path.split("/", 2)[2]  # strip /vXX.X/
         if tail == "oauth/access_token":
             assert q["client_secret"] == "APP-SECRET-xyz" and q["client_id"] == "app-id-1"
+            assert q["redirect_uri"] == settings.instagram_redirect_uri  # Meta rejects the code otherwise
             return {"access_token": TOKEN, "token_type": "bearer"} | (
                 {"expires_in": self.expires_in} if self.expires_in else {})
         assert q["access_token"] == TOKEN

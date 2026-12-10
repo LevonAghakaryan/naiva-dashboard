@@ -139,6 +139,21 @@ a.nav-item:hover { background: var(--c-f5f7fb); color: var(--text); }
 .user-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .user-sub { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+/* ---------- «Connect Instagram» banner (logged in, no Instagram yet) ---------- */
+.ig-banner {
+  display: flex; align-items: center; gap: 14px; margin-bottom: 18px; padding: 14px 16px;
+  border: 1px solid var(--accent-light); border-radius: var(--radius-sm); background: var(--accent-soft);
+}
+.ig-banner-ic { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: var(--card); color: var(--accent); }
+.ig-banner-ic svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; }
+.ig-banner-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.ig-banner-text span { color: var(--muted); }
+.ig-banner .btn { flex: none; text-decoration: none; }
+@media (max-width: 640px) {
+  .ig-banner { flex-wrap: wrap; }
+  .ig-banner .btn { width: 100%; justify-content: center; }
+}
+
 /* ---------- Buttons ---------- */
 .btn {
   min-height: 44px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--card);

@@ -10,12 +10,23 @@ All accept ?refresh=1 to bypass the 5-minute cache.
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Path, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 
-from app.integrations.instagram_graph import InstagramAuthError, InstagramError, InstagramRateLimit
+from app.dependencies import get_connected_ig_account
+from app.integrations.instagram_graph import (InstagramAuthError, InstagramError, InstagramRateLimit,
+                                              get_instagram_credentials)
+from app.models import IgAccount
 from app.services.instagram_live_service import InstagramLiveService, InstagramNotConfigured
 
-router = APIRouter(prefix="/api/instagram", tags=["instagram-live"])
+
+def _owner_only(account: IgAccount = Depends(get_connected_ig_account)) -> None:
+    """The token here is the .env one, so only the user whose connected Instagram it is may read it."""
+    creds = get_instagram_credentials()
+    if creds is None or account.ig_user_id != creds.ig_id:
+        raise HTTPException(status_code=403, detail="not allowed")
+
+
+router = APIRouter(prefix="/api/instagram", tags=["instagram-live"], dependencies=[Depends(_owner_only)])
 MediaId = Path(pattern=r"^\d{1,30}$")
 
 

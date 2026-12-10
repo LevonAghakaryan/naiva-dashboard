@@ -3,31 +3,35 @@
 Instagram OAuth (/auth/instagram/*) is a different thing and lives in instagram_api.py.
 """
 from fastapi import APIRouter, Depends, Request, Response
+from fastapi.responses import JSONResponse
 from fastapi.security import OAuth2PasswordRequestForm
 
-from app.auth_cookies import clear_auth_cookies, set_auth_cookies
+from app.auth_cookies import TWO_FA_COOKIE, clear_2fa_cookie, clear_auth_cookies, set_auth_cookies
 from app.dependencies import get_auth_service, get_current_active_user
 from app.models import User
 from app.schemas.auth import (
     AccessToken,
     BackupCodesOut,
     CodeIn,
+    EmailIn,
     Login2faIn,
     MeOut,
     OkOut,
     PasswordChangeIn,
+    PasswordResetIn,
     RefreshIn,
     RegisterIn,
+    RegisterOut,
+    TokenIn,
     TokenPair,
     TwoFaDisableIn,
     TwoFaSetupOut,
     TwoFactorRequired,
-    UserOut,
     WebLogin2faIn,
     WebLoginIn,
     WebLoginOut,
 )
-from app.services.auth_service import AuthService
+from app.services.auth_service import AuthService, EmailNotVerified
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -36,9 +40,42 @@ def _ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-@router.post("/register", response_model=UserOut, status_code=201)
-def register(body: RegisterIn, service: AuthService = Depends(get_auth_service)):
-    return service.register(body.username, str(body.email), body.password)
+def _registered(user: User) -> RegisterOut:
+    return RegisterOut(id=user.id, username=user.username, email=user.email,
+                       email_verified=user.email_verified_at is not None)
+
+
+@router.post("/register", response_model=RegisterOut, status_code=201)
+def register(request: Request, body: RegisterIn, service: AuthService = Depends(get_auth_service)):
+    """Emails a verification link; /auth/login answers 403 "email not verified" until it's clicked."""
+    return _registered(service.register(body.username, str(body.email), body.password, _ip(request)))
+
+
+@router.post("/email/verify", response_model=OkOut)
+def verify_email(body: TokenIn, service: AuthService = Depends(get_auth_service)):
+    service.verify_email(body.token)
+    return OkOut()
+
+
+@router.post("/email/resend", response_model=OkOut)
+def resend_verification(request: Request, body: EmailIn, service: AuthService = Depends(get_auth_service)):
+    """Same answer whether the email is registered or not."""
+    service.resend_verification(str(body.email), _ip(request))
+    return OkOut()
+
+
+@router.post("/password/forgot", response_model=OkOut)
+def forgot_password(request: Request, body: EmailIn, service: AuthService = Depends(get_auth_service)):
+    """Emails a reset link if the address is registered. Same answer either way."""
+    service.forgot_password(str(body.email), _ip(request))
+    return OkOut()
+
+
+@router.post("/password/reset", response_model=OkOut)
+def reset_password(body: PasswordResetIn, service: AuthService = Depends(get_auth_service)):
+    """Logs out every device; log in again with the new password."""
+    service.reset_password(body.token, body.new_password)
+    return OkOut()
 
 
 @router.post("/login", response_model=TokenPair | TwoFactorRequired)
@@ -100,18 +137,24 @@ def disable_2fa(body: TwoFaDisableIn, user: User = Depends(get_current_active_us
 web_router = APIRouter(prefix="/auth/web", tags=["auth"], include_in_schema=False)
 
 
-@web_router.post("/register", response_model=UserOut, status_code=201)
-def web_register(body: RegisterIn, response: Response, service: AuthService = Depends(get_auth_service)):
-    """Registers and logs in right away (2FA is offered afterwards, never required)."""
-    user = service.register(body.username, str(body.email), body.password)
-    set_auth_cookies(response, service.issue_tokens(user))
-    return user
+@web_router.post("/register", response_model=RegisterOut, status_code=201)
+def web_register(request: Request, body: RegisterIn, response: Response,
+                 service: AuthService = Depends(get_auth_service)):
+    """Registers and emails the verification link; the link (GET /verify-email) logs in.
+    With REQUIRE_EMAIL_VERIFICATION=false it logs in right away instead."""
+    user = service.register(body.username, str(body.email), body.password, _ip(request))
+    if user.email_verified_at is not None:
+        set_auth_cookies(response, service.issue_tokens(user))
+    return _registered(user)
 
 
 @web_router.post("/login", response_model=WebLoginOut)
 def web_login(request: Request, body: WebLoginIn, response: Response,
               service: AuthService = Depends(get_auth_service)):
-    result = service.login(body.login, body.password, _ip(request))
+    try:
+        result = service.login(body.login, body.password, _ip(request))
+    except EmailNotVerified as e:  # the page shows «check your inbox» + «send again» to this address
+        return JSONResponse({"detail": str(e), "email": e.email}, status_code=e.status)
     if result.get("requires_2fa"):
         return WebLoginOut(ok=False, requires_2fa=True, temp_token=result["temp_token"])
     set_auth_cookies(response, result)
@@ -121,7 +164,9 @@ def web_login(request: Request, body: WebLoginIn, response: Response,
 @web_router.post("/login/2fa", response_model=WebLoginOut)
 def web_login_2fa(request: Request, body: WebLogin2faIn, response: Response,
                   service: AuthService = Depends(get_auth_service)):
-    set_auth_cookies(response, service.login_2fa(body.temp_token, body.code, _ip(request)))
+    temp_token = body.temp_token or request.cookies.get(TWO_FA_COOKIE) or ""
+    set_auth_cookies(response, service.login_2fa(temp_token, body.code, _ip(request)))
+    clear_2fa_cookie(response)
     return WebLoginOut(ok=True)
 
 

@@ -10,6 +10,7 @@ from app.routers import (
     analytics_api,
     auth_api,
     bots_api,
+    google_auth,
     competitor_api,
     finance_api,
     home_api,
@@ -59,6 +60,7 @@ app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
 app.include_router(auth_api.router)
 app.include_router(auth_api.web_router)
+app.include_router(google_auth.router)
 app.include_router(analytics_api.router)
 app.include_router(finance_api.router)
 app.include_router(competitor_api.router)

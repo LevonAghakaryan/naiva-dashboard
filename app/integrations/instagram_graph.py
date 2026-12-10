@@ -316,6 +316,7 @@ class InstagramClient:
         url = f"{GRAPH_HOST}/{settings.graph_api_version}/oauth/access_token?" + urllib.parse.urlencode({
             "client_id": settings.meta_app_id,
             "client_secret": settings.meta_app_secret,
+            "redirect_uri": settings.instagram_redirect_uri,  # must equal the one in authorize_url
             "code": code,
         })
         data = self._request("GET", url, hide=(code,))

@@ -38,7 +38,7 @@
   const state = {
     days: 30, data: null,
     cmpMode: "g", vsH: null, gOpen: {}, gChart: {}, gAll: false, cmpHelp: false,
-    pType: "all", pSort: "likes", pPage: 0,
+    pType: "all", pSort: "likes", pPage: 0, pAcc: "all",
     adding: false, addErr: "", addBusy: false,
   };
 
@@ -269,7 +269,8 @@
 
   // ---------- §3 posts ----------
   function sortedPosts() {
-    let list = state.data.posts.filter((p) => state.pType === "all" || p.type === state.pType);
+    let list = state.data.posts.filter((p) => (state.pType === "all" || p.type === state.pType)
+      && (state.pAcc === "all" || p.handle === state.pAcc));
     const key = state.pSort;
     const val = (p) => (key === "recent" ? new Date(p.posted_at).getTime() : p[key]);
     list = [...list].sort((a, b) => {
@@ -284,6 +285,11 @@
 
   function renderPosts() {
     const d = state.data;
+    // account filter: every competitor (even with no posts in the period), "Բոլորը" first
+    const accs = d.participants.filter((p) => !p.is_me);
+    if (state.pAcc !== "all" && !accs.some((p) => p.handle === state.pAcc)) state.pAcc = "all";
+    const accChips = [`<button type="button" class="chip" data-act="pacc" data-h="all" data-fk="pa-all" aria-pressed="${state.pAcc === "all"}">Բոլորը</button>`,
+      ...accs.map((p) => `<button type="button" class="chip acc" data-act="pacc" data-h="${esc(p.handle)}" data-fk="pa-${esc(p.handle)}" aria-pressed="${state.pAcc === p.handle}"><span class="dot" style="background:${p.color}"></span>@${esc(p.handle)}</button>`)].join("");
     const list = sortedPosts();
     const pages = Math.max(1, Math.ceil(list.length / PAGE));
     if (state.pPage >= pages) state.pPage = pages - 1;
@@ -337,10 +343,11 @@
       <div class="sec-head">
         <div>
           <h2 id="posts-title">Մրցակիցների լավագույն փոստերը</h2>
-          <p>${list.length} փոստ ${state.days} օրում</p>
+          <p>${list.length} փոստ ${state.days} օրում${state.pAcc === "all" ? "" : ` · @${esc(state.pAcc)}`}</p>
         </div>
         <div class="seg seg-soft" role="group" aria-label="Փոստի տեսակ">${typeSeg}</div>
       </div>
+      ${accs.length > 1 ? `<div class="sort-row" role="group" aria-label="Հաշիվ"><span>Հաշիվ՝</span>${accChips}</div>` : ""}
       <div class="sort-row" role="group" aria-label="Դասավորել"><span>Դասավորել՝</span>${sorts}</div>
       ${items ? `<ul class="p-list">${items}</ul>` : `<p class="p-empty">Այս ժամանակահատվածում փոստեր չկան։</p>`}
       ${pager}`;
@@ -447,6 +454,7 @@
       else if (a === "vs") state.vsH = act.dataset.h;
       else if (a === "ptype") { state.pType = act.dataset.t; state.pPage = 0; }
       else if (a === "psort") { state.pSort = act.dataset.s; state.pPage = 0; }
+      else if (a === "pacc") { state.pAcc = act.dataset.h; state.pPage = 0; }
       else if (a === "page") {
         state.pPage = +act.dataset.p;
         render();

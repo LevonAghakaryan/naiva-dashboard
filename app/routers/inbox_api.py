@@ -2,7 +2,7 @@
 and every conversation is looked up within that account."""
 from fastapi import APIRouter, Depends, Query, Response
 
-from app.dependencies import get_inbox_service
+from app.dependencies import get_inbox_service, require_connected_ig
 from app.schemas.inbox import (
     ConversationDetail,
     ConversationList,
@@ -32,17 +32,17 @@ def messages(conv_id: int, cursor: str | None = None, svc: InboxService = Depend
     return svc.messages(conv_id, cursor)
 
 
-@router.post("/conversations/{conv_id}/messages", response_model=MessageOut, status_code=201)
+@router.post("/conversations/{conv_id}/messages", response_model=MessageOut, status_code=201, dependencies=[Depends(require_connected_ig)])
 def send(conv_id: int, body: SendIn, svc: InboxService = Depends(get_inbox_service)):
     return svc.send(conv_id, body.text)
 
 
-@router.patch("/conversations/{conv_id}", response_model=ConversationDetail)
+@router.patch("/conversations/{conv_id}", response_model=ConversationDetail, dependencies=[Depends(require_connected_ig)])
 def update(conv_id: int, body: ConversationPatch, svc: InboxService = Depends(get_inbox_service)):
     return svc.update(conv_id, body)
 
 
-@router.post("/conversations/{conv_id}/read", status_code=204)
+@router.post("/conversations/{conv_id}/read", status_code=204, dependencies=[Depends(require_connected_ig)])
 def mark_read(conv_id: int, svc: InboxService = Depends(get_inbox_service)):
     svc.mark_read(conv_id)
     return Response(status_code=204)
@@ -55,7 +55,7 @@ def suggestions(conv_id: int, svc: InboxService = Depends(get_inbox_service)):
     return SuggestionsOut(items=svc.suggestions(conv_id))
 
 
-@router.post("/conversations/{conv_id}/deal", response_model=DealOut)
+@router.post("/conversations/{conv_id}/deal", response_model=DealOut, dependencies=[Depends(require_connected_ig)])
 def create_deal(conv_id: int, svc: InboxService = Depends(get_inbox_service)):
     return svc.create_deal(conv_id)
 

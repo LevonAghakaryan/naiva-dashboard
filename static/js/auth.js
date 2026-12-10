@@ -29,6 +29,44 @@
 
   const NETWORK = "Կապ չկա սերվերի հետ։ Փորձիր նորից։";
   const TOO_MANY = "Չափազանց շատ անհաջող փորձեր։ Փորձիր 15 րոպեից։";
+  const TOO_MANY_MAILS = "Չափազանց շատ նամակներ։ Փորձիր 15 րոպեից։";
+  const BAD_LINK = "Հղումը ժամկետանց է կամ արդեն օգտագործված։ Խնդրիր նոր հղում։";
+
+  function note(step, text) {
+    const box = step.querySelector(".au-note");
+    if (!box) return;
+    box.textContent = text;
+    box.hidden = !text;
+  }
+
+  // «Check your inbox» steps (after register / unverified login): show the address, «send again»
+  function showCheckEmail(step, email, hideEl) {
+    if (hideEl) hideEl.hidden = true;
+    step.dataset.email = email;
+    step.querySelectorAll("[data-email]").forEach((el) => { el.textContent = email; });
+    step.hidden = false;
+    step.querySelector("[data-resend]").focus();
+  }
+
+  async function resend(step, email, btn) {
+    showError(step, "");
+    note(step, "");
+    btn.disabled = true;
+    try {
+      const r = await post("/auth/email/resend", { email });
+      if (r.status === 429) return showError(step, TOO_MANY_MAILS);
+      if (!r.ok) return showError(step, "Չհաջողվեց ուղարկել։ Փորձիր նորից։");
+      note(step, "Նոր նամակն ուղարկված է։ Նախորդ հղումն այլևս չի աշխատում։");
+    } catch { showError(step, NETWORK); }
+    finally { btn.disabled = false; }
+  }
+
+  document.querySelectorAll("[data-check-email] [data-resend]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const step = btn.closest("[data-check-email]");
+      resend(step, step.dataset.email, btn);
+    });
+  });
 
   // Show / hide password
   document.querySelectorAll("[data-pw-toggle]").forEach((btn) => {
@@ -65,6 +103,9 @@
           twoFaForm.code.focus();
           return;
         }
+        if (r.status === 403 && r.data.detail === "email not verified") {
+          return showCheckEmail(document.getElementById("step-unverified"), r.data.email, loginForm);
+        }
         showError(loginForm,
           r.status === 429 ? TOO_MANY
           : r.status === 403 ? "Այս հաշիվն անջատված է։"
@@ -74,6 +115,8 @@
     });
 
     const codeInput = twoFaForm.code;
+    // «Sign in with Google» + 2FA: the temp token is in an httpOnly cookie, only the code is asked here
+    if (loginForm.hasAttribute("data-google-2fa")) codeInput.focus();
     const setMode = (backup) => {
       backupMode = backup;
       codeInput.value = "";
@@ -153,10 +196,14 @@
       try {
         const r = await post("/auth/web/register", data);
         if (r.ok) {
-          regForm.hidden = true;
-          document.getElementById("step-offer").hidden = false;
-          return;
+          if (r.data.email_verified) {  // verification switched off: already logged in
+            regForm.hidden = true;
+            document.getElementById("step-offer").hidden = false;
+            return;
+          }
+          return showCheckEmail(document.getElementById("step-sent"), r.data.email, regForm);
         }
+        if (r.status === 429) return showError(regForm, TOO_MANY_MAILS);
         if (r.status === 409) return showError(regForm, "Այս username-ը կամ email-ը արդեն զբաղված է։");
         if (r.status === 422 && Array.isArray(r.data.detail)) {
           const field = r.data.detail.map((d) => d.loc && d.loc[d.loc.length - 1]).find((f) => FIELD_ERRORS[f]);
@@ -168,6 +215,74 @@
         showError(regForm, "Չհաջողվեց գրանցել։ Փորձիր նորից։");
       } catch { showError(regForm, NETWORK); }
       finally { busy(regForm, false); }
+    });
+  }
+
+  // ---------- broken / expired verification link: email a new one ----------
+  const resendForm = document.getElementById("step-resend");
+  if (resendForm) {
+    resendForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = resendForm.email.value.trim();
+      if (!resendForm.email.checkValidity()) return showError(resendForm, "Email-ը սխալ է։");
+      busy(resendForm, true);
+      await resend(resendForm, email, resendForm.querySelector(".au-submit"));
+      busy(resendForm, false);
+    });
+  }
+
+  // ---------- forgot password ----------
+  const forgotForm = document.getElementById("step-forgot");
+  if (forgotForm) {
+    forgotForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = forgotForm.email.value.trim();
+      if (!forgotForm.email.checkValidity()) return showError(forgotForm, "Email-ը սխալ է։");
+      showError(forgotForm, "");
+      busy(forgotForm, true);
+      try {
+        const r = await post("/auth/password/forgot", { email });
+        if (r.status === 429) return showError(forgotForm, TOO_MANY_MAILS);
+        if (!r.ok) return showError(forgotForm, "Չհաջողվեց ուղարկել։ Փորձիր նորից։");
+        const sent = document.getElementById("step-forgot-sent");
+        sent.querySelector("[data-email]").textContent = email;
+        forgotForm.hidden = true;
+        sent.hidden = false;
+      } catch { showError(forgotForm, NETWORK); }
+      finally { busy(forgotForm, false); }
+    });
+  }
+
+  // ---------- reset password (link from the email) ----------
+  const resetForm = document.getElementById("step-reset");
+  if (resetForm) {
+    resetForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const pw = resetForm.password, pw2 = resetForm.password2;
+      [pw, pw2].forEach((i) => i.removeAttribute("aria-invalid"));
+      if (!pw.checkValidity()) {
+        pw.setAttribute("aria-invalid", "true");
+        pw.focus();
+        return showError(resetForm, "Գաղտնաբառը՝ 8–72 նիշ։");
+      }
+      if (pw.value !== pw2.value) {
+        pw2.setAttribute("aria-invalid", "true");
+        pw2.focus();
+        return showError(resetForm, "Գաղտնաբառերը չեն համընկնում։");
+      }
+      showError(resetForm, "");
+      busy(resetForm, true);
+      try {
+        const r = await post("/auth/password/reset", { token: resetForm.dataset.token, new_password: pw.value });
+        if (r.ok) {
+          resetForm.hidden = true;
+          document.getElementById("step-reset-done").hidden = false;
+          return;
+        }
+        showError(resetForm, r.status === 400 || (r.status === 422 && !resetForm.dataset.token) ? BAD_LINK
+          : r.status === 422 ? "Գաղտնաբառը՝ 8–72 նիշ։" : "Չհաջողվեց պահպանել։ Փորձիր նորից։");
+      } catch { showError(resetForm, NETWORK); }
+      finally { busy(resetForm, false); }
     });
   }
 })();

@@ -1,9 +1,13 @@
+{%- set titles = {"login": "Մուտք", "register": "Գրանցում", "verified": "Email-ը հաստատված է",
+    "verify_failed": "Հղումը չի աշխատում", "forgot": "Մոռացել եմ գաղտնաբառը", "reset": "Նոր գաղտնաբառ"} -%}
 <!doctype html>
 <html lang="hy">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% if mode == "login" %}Մուտք{% else %}Գրանցում{% endif %} · {{ app_name }}</title>
+  {# links from emails carry a one-time token in the URL: never send it to other sites as Referer #}
+  <meta name="referrer" content="no-referrer">
+  <title>{{ titles.get(mode, "Մուտք") }} · {{ app_name }}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Armenian:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -20,36 +24,91 @@
   <button type="button" class="th-round" data-theme-toggle aria-label="Միացնել մուգ ռեժիմը">☾</button>
 </header>
 
+{%- macro icon(kind, tint="blue") -%}
+<div class="au-icon tint tint-{{ tint }}" aria-hidden="true">
+  {%- if kind == "mail" -%}
+  <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg>
+  {%- elif kind == "key" -%}
+  <svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3M14 9l2 2"/></svg>
+  {%- elif kind == "warn" -%}
+  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg>
+  {%- else -%}
+  <svg viewBox="0 0 24 24"><path d="M12 2l7 4v6c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>
+  {%- endif -%}
+</div>
+{%- endmacro -%}
+
+{%- macro google_button(next_url) -%}
+{% if google_on %}
+<a class="btn au-google" href="/auth/google/login?next={{ next_url | urlencode }}">
+  <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+  Շարունակել Google-ով
+</a>
+<div class="au-or" aria-hidden="true"><span>կամ</span></div>
+{% endif %}
+{%- endmacro -%}
+
+{%- macro pw_field(label, autocomplete, hint="") -%}
+<label class="au-field">
+  <span>{{ label }}</span>
+  <span class="au-pw">
+    <input name="password" type="password" autocomplete="{{ autocomplete }}" required
+           {%- if autocomplete == "new-password" %} minlength="8" maxlength="72"{% endif %}>
+    <button type="button" class="icon-btn" data-pw-toggle aria-label="Ցույց տալ գաղտնաբառը">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+    </button>
+  </span>
+  {%- if hint %}<small>{{ hint }}</small>{% endif %}
+</label>
+{%- endmacro -%}
+
+{#- "Check your inbox": after register, and when an unverified user tries to log in -#}
+{%- macro check_email(id, title, text) -%}
+<div id="{{ id }}" class="au-step" data-check-email hidden>
+  {{ icon("mail") }}
+  <h1>{{ title }}</h1>
+  <p class="au-sub">{{ text }} <b data-email></b>։ Բացիր նամակը և սեղմիր «Հաստատել email-ը» կոճակը։</p>
+  <ul class="au-perks">
+    <li>Նամակը չե՞ս գտնում. նայիր նաև Spam / Promotions բաժինները</li>
+    <li>Հղումն աշխատում է 24 ժամ</li>
+  </ul>
+  <div class="alert au-err" role="alert" hidden></div>
+  <p class="au-note" role="status" hidden></p>
+  <button type="button" class="btn au-later" data-resend>Նորից ուղարկել նամակը</button>
+  <p class="au-alt"><a href="/login">← Վերադառնալ մուտքի էջ</a></p>
+</div>
+{%- endmacro %}
+
 <main class="au-main">
   <div class="au-card card">
     {% if mode == "login" %}
     {# ---------- step 1: login + password ---------- #}
-    <form id="step-login" class="au-step" novalidate>
+    {%- set google_errors = {
+        "off": "Google-ով մուտքը դեռ միացված չէ։",
+        "state": "Google-ի պատուհանում շատ երկար մնացիր կամ հղումը հին է։ Փորձիր նորից։",
+        "denied": "Google-ով մուտքը չեղարկվեց։",
+        "error": "Google-ի հետ կապը չստացվեց։ Փորձիր նորից։",
+        "unverified": "Այս Google հաշվի email-ը հաստատված չէ Google-ում։",
+        "disabled": "Այս հաշիվն անջատված է։",
+        "conflict": "Այս email-ը կցված է Google-ի այլ հաշվի։ Մտիր գաղտնաբառով։"} %}
+    <form id="step-login" class="au-step" novalidate{% if google == "2fa" %} hidden data-google-2fa{% endif %}>
       <h1>Բարի վերադարձ</h1>
       <p class="au-sub">Մուտք գործիր քո հաշիվ</p>
-      <div class="alert au-err" role="alert" hidden></div>
+      {{ google_button(next_url) }}
+      <div class="alert au-err" role="alert"{% if google not in google_errors %} hidden{% endif %}>{{ google_errors.get(google, "") }}</div>
       <label class="au-field">
         <span>Username կամ email</span>
         <input name="login" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
       </label>
-      <label class="au-field">
-        <span>Գաղտնաբառ</span>
-        <span class="au-pw">
-          <input name="password" type="password" autocomplete="current-password" required>
-          <button type="button" class="icon-btn" data-pw-toggle aria-label="Ցույց տալ գաղտնաբառը">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
-          </button>
-        </span>
-      </label>
+      {{ pw_field("Գաղտնաբառ", "current-password") }}
+      <a class="au-forgot" href="/forgot-password">Մոռացե՞լ ես գաղտնաբառը</a>
       <button class="btn btn-primary au-submit" type="submit">Մուտք</button>
       <p class="au-alt">Հաշիվ չունե՞ս։ <a href="/register">Գրանցվիր</a></p>
     </form>
 
     {# ---------- step 2: TOTP or backup code ---------- #}
-    <form id="step-2fa" class="au-step" novalidate hidden>
-      <div class="au-icon tint tint-blue" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><path d="M12 2l7 4v6c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>
-      </div>
+    <form id="step-2fa" class="au-step" novalidate{% if google != "2fa" %} hidden{% endif %}>
+      {{ icon("shield") }}
       <h1>Երկքայլ ստուգում</h1>
       <p class="au-sub" data-hint-totp>Մուտքագրիր authenticator հավելվածի 6 նիշանոց կոդը</p>
       <p class="au-sub" data-hint-backup hidden>Մուտքագրիր պահած backup կոդերից մեկը (օր.՝ ABCD-EFGH)։ Ամեն կոդ աշխատում է մեկ անգամ։</p>
@@ -65,11 +124,14 @@
       </div>
     </form>
 
-    {% else %}
+    {{ check_email("step-unverified", "Հաստատիր email-ը", "Մուտք գործելու համար նախ հաստատիր email-ը։ Հղումն ուղարկել ենք") }}
+
+    {% elif mode == "register" %}
     {# ---------- register ---------- #}
     <form id="step-register" class="au-step" novalidate>
       <h1>Ստեղծիր հաշիվ</h1>
       <p class="au-sub">Մեկ րոպե, և կարող ես միացնել Instagram-ը</p>
+      {{ google_button(next_url) }}
       <div class="alert au-err" role="alert" hidden></div>
       <label class="au-field">
         <span>Username</span>
@@ -80,28 +142,31 @@
       <label class="au-field">
         <span>Email</span>
         <input name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" required maxlength="255">
+        <small>Այստեղ կուղարկենք հաստատման հղումը</small>
       </label>
-      <label class="au-field">
-        <span>Գաղտնաբառ</span>
-        <span class="au-pw">
-          <input name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="72">
-          <button type="button" class="icon-btn" data-pw-toggle aria-label="Ցույց տալ գաղտնաբառը">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
-          </button>
-        </span>
-        <small>Առնվազն 8 նիշ</small>
-      </label>
+      {{ pw_field("Գաղտնաբառ", "new-password", "Առնվազն 8 նիշ") }}
       <button class="btn btn-primary au-submit" type="submit">Ստեղծել հաշիվ</button>
       <p class="au-alt">Արդեն հաշիվ ունե՞ս։ <a href="/login">Մուտք գործիր</a></p>
     </form>
 
-    {# ---------- after register: 2FA is offered, never required ---------- #}
+    {{ check_email("step-sent", "Ստուգիր փոստդ 📬", "Հաստատման հղումն ուղարկեցինք") }}
+
+    {# REQUIRE_EMAIL_VERIFICATION=false: logged in right away, 2FA offered #}
     <div id="step-offer" class="au-step" hidden>
-      <div class="au-icon tint tint-green" aria-hidden="true">
-        <svg viewBox="0 0 24 24"><path d="M12 2l7 4v6c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>
-      </div>
+      {{ icon("shield", "green") }}
       <h1>Հաշիվը պատրաստ է 🎉</h1>
       <p class="au-sub">Խորհուրդ ենք տալիս միացնել <b>երկքայլ նույնականացումը (2FA)</b>։ Նույնիսկ եթե գաղտնաբառդ ինչ-որ մեկն իմանա, առանց քո հեռախոսի նա չի կարողանա մտնել։</p>
+      <a class="btn btn-primary au-submit" href="/account?setup=2fa">Միացնել 2FA-ն</a>
+      <a class="btn au-later" href="/home">Հետո</a>
+    </div>
+
+    {% elif mode == "verified" %}
+    {# ---------- the link from the registration email worked ---------- #}
+    <div class="au-step">
+      {{ icon("shield", "green") }}
+      <h1>Email-ը հաստատված է 🎉</h1>
+      {% if logged_in %}
+      <p class="au-sub">Հաշիվդ պատրաստ է։ Խորհուրդ ենք տալիս միացնել նաև <b>երկքայլ նույնականացումը (2FA)</b>։ Նույնիսկ եթե գաղտնաբառդ ինչ-որ մեկն իմանա, առանց քո հեռախոսի նա չի կարողանա մտնել։</p>
       <ul class="au-perks">
         <li>Տևում է 2 րոպե</li>
         <li>Պետք է Google Authenticator կամ նման հավելված</li>
@@ -109,6 +174,73 @@
       </ul>
       <a class="btn btn-primary au-submit" href="/account?setup=2fa">Միացնել 2FA-ն</a>
       <a class="btn au-later" href="/home">Հետո</a>
+      {% else %}
+      <p class="au-sub">Հիմա կարող ես մուտք գործել։</p>
+      <a class="btn btn-primary au-submit" href="/login">Մուտք</a>
+      {% endif %}
+    </div>
+
+    {% elif mode == "verify_failed" %}
+    {# ---------- expired / used / broken verification link: ask for a new one ---------- #}
+    <form id="step-resend" class="au-step" novalidate>
+      {{ icon("warn", "orange") }}
+      <h1>Հղումը չի աշխատում</h1>
+      <p class="au-sub">Հղումը ժամկետանց է, արդեն օգտագործված է կամ ամբողջությամբ չի պատճենվել։ Գրիր email-դ, և նոր հղում կուղարկենք։</p>
+      <p class="au-sub">Եթե արդեն հաստատել ես email-ը, պարզապես <a class="au-link" href="/login">մուտք գործիր</a>։</p>
+      <div class="alert au-err" role="alert" hidden></div>
+      <p class="au-note" role="status" hidden></p>
+      <label class="au-field">
+        <span>Email</span>
+        <input name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" required maxlength="255">
+      </label>
+      <button class="btn btn-primary au-submit" type="submit">Ուղարկել նոր հղում</button>
+    </form>
+
+    {% elif mode == "forgot" %}
+    {# ---------- forgot password: email a reset link ---------- #}
+    <form id="step-forgot" class="au-step" novalidate>
+      {{ icon("key") }}
+      <h1>Մոռացե՞լ ես գաղտնաբառը</h1>
+      <p class="au-sub">Գրիր հաշվիդ email-ը, և կուղարկենք նոր գաղտնաբառ ընտրելու հղում։</p>
+      <div class="alert au-err" role="alert" hidden></div>
+      <label class="au-field">
+        <span>Email</span>
+        <input name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" required maxlength="255" autofocus>
+      </label>
+      <button class="btn btn-primary au-submit" type="submit">Ուղարկել հղումը</button>
+      <p class="au-alt"><a href="/login">← Վերադառնալ մուտքի էջ</a></p>
+    </form>
+    <div id="step-forgot-sent" class="au-step" hidden>
+      {{ icon("mail") }}
+      <h1>Ստուգիր փոստդ 📬</h1>
+      <p class="au-sub">Եթե <b data-email></b> հասցեով հաշիվ կա, այնտեղ ուղարկեցինք հղումը։ Այն աշխատում է 30 րոպե և մեկ անգամ։</p>
+      <ul class="au-perks">
+        <li>Նամակը չե՞ս գտնում. նայիր նաև Spam / Promotions բաժինները</li>
+        <li>Հաշիվդ գուցե այլ email-ով է. <a class="au-link" href="/forgot-password">փորձիր այլ հասցե</a></li>
+      </ul>
+      <p class="au-alt"><a href="/login">← Վերադառնալ մուտքի էջ</a></p>
+    </div>
+
+    {% elif mode == "reset" %}
+    {# ---------- the link from the reset email: choose a new password ---------- #}
+    <form id="step-reset" class="au-step" data-token="{{ token }}" novalidate>
+      {{ icon("key") }}
+      <h1>Ընտրիր նոր գաղտնաբառ</h1>
+      <p class="au-sub">Գաղտնաբառը փոխելուց հետո բոլոր սարքերից դուրս կգաս, ու պետք կլինի նորից մուտք գործել։</p>
+      <div class="alert au-err" role="alert" hidden></div>
+      {{ pw_field("Նոր գաղտնաբառ", "new-password", "Առնվազն 8 նիշ") }}
+      <label class="au-field">
+        <span>Կրկնիր գաղտնաբառը</span>
+        <input name="password2" type="password" autocomplete="new-password" required minlength="8" maxlength="72">
+      </label>
+      <button class="btn btn-primary au-submit" type="submit">Պահպանել</button>
+      <p class="au-alt"><a href="/forgot-password">Նոր հղում ստանալ</a></p>
+    </form>
+    <div id="step-reset-done" class="au-step" hidden>
+      {{ icon("shield", "green") }}
+      <h1>Գաղտնաբառը փոխված է ✅</h1>
+      <p class="au-sub">Հիմա մուտք գործիր նոր գաղտնաբառով։</p>
+      <a class="btn btn-primary au-submit" href="/login">Մուտք</a>
     </div>
     {% endif %}
   </div>

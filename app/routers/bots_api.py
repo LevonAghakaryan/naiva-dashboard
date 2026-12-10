@@ -4,7 +4,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Response
 
-from app.dependencies import get_bots_service
+from app.dependencies import get_bots_service, require_connected_ig
 from app.schemas.bots import (
     ActivateOut,
     AiSettingsIO,
@@ -33,7 +33,7 @@ def rules(status: Literal["active", "off"] | None = None, svc: BotsService = Dep
     return svc.rules(status)
 
 
-@router.post("/rules", response_model=RuleOut, status_code=201)
+@router.post("/rules", response_model=RuleOut, status_code=201, dependencies=[Depends(require_connected_ig)])
 def create(body: RuleCreate, svc: BotsService = Depends(get_bots_service)):
     return svc.create(body.trigger_type, body.template)
 
@@ -43,27 +43,27 @@ def rule(rule_id: int, svc: BotsService = Depends(get_bots_service)):
     return svc.rule(rule_id)
 
 
-@router.put("/rules/{rule_id}", response_model=RuleOut)
+@router.put("/rules/{rule_id}", response_model=RuleOut, dependencies=[Depends(require_connected_ig)])
 def update(rule_id: int, body: RuleIn, svc: BotsService = Depends(get_bots_service)):
     return svc.update(rule_id, body)
 
 
-@router.post("/rules/{rule_id}/activate", response_model=ActivateOut)
+@router.post("/rules/{rule_id}/activate", response_model=ActivateOut, dependencies=[Depends(require_connected_ig)])
 def activate(rule_id: int, svc: BotsService = Depends(get_bots_service)):
     return svc.activate(rule_id)
 
 
-@router.post("/rules/{rule_id}/pause", response_model=RuleOut)
+@router.post("/rules/{rule_id}/pause", response_model=RuleOut, dependencies=[Depends(require_connected_ig)])
 def pause(rule_id: int, svc: BotsService = Depends(get_bots_service)):
     return svc.pause(rule_id)
 
 
-@router.post("/rules/{rule_id}/duplicate", response_model=RuleOut, status_code=201)
+@router.post("/rules/{rule_id}/duplicate", response_model=RuleOut, status_code=201, dependencies=[Depends(require_connected_ig)])
 def duplicate(rule_id: int, svc: BotsService = Depends(get_bots_service)):
     return svc.duplicate(rule_id)
 
 
-@router.delete("/rules/{rule_id}", status_code=204)
+@router.delete("/rules/{rule_id}", status_code=204, dependencies=[Depends(require_connected_ig)])
 def delete(rule_id: int, svc: BotsService = Depends(get_bots_service)):
     svc.delete(rule_id)
     return Response(status_code=204)
@@ -85,11 +85,11 @@ def ai_settings(svc: BotsService = Depends(get_bots_service)):
     return svc.ai_settings()
 
 
-@router.put("/ai-settings", response_model=AiSettingsIO)
+@router.put("/ai-settings", response_model=AiSettingsIO, dependencies=[Depends(require_connected_ig)])
 def save_ai_settings(body: AiSettingsIO, svc: BotsService = Depends(get_bots_service)):
     return svc.save_ai_settings(body)
 
 
-@router.post("/ai-settings/test", response_model=AiTestOut)
+@router.post("/ai-settings/test", response_model=AiTestOut, dependencies=[Depends(require_connected_ig)])
 def ai_test(body: AiTestIn, svc: BotsService = Depends(get_bots_service)):
     return svc.ai_test(body.question)

@@ -1,9 +1,12 @@
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
+from sqlalchemy.orm import Session
 
-from app.dependencies import get_optional_ig_account, get_optional_user
+from app.auth_cookies import set_auth_cookies
+from app.dependencies import get_auth_service, get_db, get_optional_user, user_ig_account
 from app.models import IgAccount, User
+from app.services.auth_service import AuthError, AuthService
 from core.config import BASE_DIR, settings
 
 router = APIRouter(include_in_schema=False)
@@ -28,7 +31,7 @@ def _page_context(account: IgAccount | None, active: str, user: User | None = No
         "active": active,
         "account": account,
         "current_user": user,
-        "user_name": account.user.name if account else None,
+        "user_name": user.name if user else None,
         "ig_configured": settings.instagram_configured,
         "ai_available": settings.ai_features,
         "ig_connected": account is not None and not account.ig_user_id.startswith("demo_"),
@@ -49,12 +52,17 @@ def landing(request: Request, user: User | None = Depends(get_optional_user)):
     })
 
 
+GOOGLE_STATUSES = {"2fa", "off", "state", "denied", "error", "unverified", "disabled", "conflict"}
+
+
 @router.get("/login")
-def login_page(request: Request, next: str | None = None, user: User | None = Depends(get_optional_user)):
+def login_page(request: Request, next: str | None = None, google: str | None = None,
+               user: User | None = Depends(get_optional_user)):
     if user:
         return RedirectResponse(_safe_next(next), status_code=303)
     return templates.TemplateResponse(request, "auth.html", {
-        "app_name": settings.app_name, "mode": "login", "next_url": _safe_next(next)})
+        "app_name": settings.app_name, "mode": "login", "next_url": _safe_next(next),
+        "google_on": settings.google_configured, "google": google if google in GOOGLE_STATUSES else None})
 
 
 @router.get("/register")
@@ -62,43 +70,72 @@ def register_page(request: Request, user: User | None = Depends(get_optional_use
     if user:
         return RedirectResponse("/home", status_code=303)
     return templates.TemplateResponse(request, "auth.html", {
-        "app_name": settings.app_name, "mode": "register", "next_url": "/home"})
+        "app_name": settings.app_name, "mode": "register", "next_url": "/home",
+        "google_on": settings.google_configured})
+
+
+def _auth_page(request: Request, mode: str, **extra):
+    return templates.TemplateResponse(request, "auth.html", {
+        "app_name": settings.app_name, "mode": mode, "next_url": "/home", **extra})
+
+
+@router.get("/verify-email")
+def verify_email_page(request: Request, token: str = "", service: AuthService = Depends(get_auth_service)):
+    """The link from the registration email: verifies, then logs in (2FA users log in themselves)."""
+    try:
+        user = service.verify_email(token)
+    except AuthError:
+        return _auth_page(request, "verify_failed")
+    page = _auth_page(request, "verified", logged_in=not user.totp_enabled)
+    if not user.totp_enabled:
+        set_auth_cookies(page, service.issue_tokens(user))
+    return page
+
+
+@router.get("/forgot-password")
+def forgot_password_page(request: Request):
+    return _auth_page(request, "forgot")
+
+
+@router.get("/reset-password")
+def reset_password_page(request: Request, token: str = ""):
+    # The token is checked on submit (POST /auth/password/reset), so opening the page spends nothing.
+    return _auth_page(request, "reset", token=token)
+
+
+def _app_page(request: Request, template: str, active: str, user: User | None, db: Session):
+    """Every app page needs a login. Without Instagram it still renders (zeros + «Connect Instagram»)."""
+    if user is None:
+        return RedirectResponse(f"/login?next={request.url.path}", status_code=303)
+    return templates.TemplateResponse(request, template, _page_context(user_ig_account(db, user), active, user))
 
 
 @router.get("/account")
-def account_page(request: Request, user: User | None = Depends(get_optional_user),
-                 account: IgAccount | None = Depends(get_optional_ig_account)):
-    if user is None:
-        return RedirectResponse("/login?next=/account", status_code=303)
-    return templates.TemplateResponse(request, "account.html", _page_context(account, "account", user))
+def account_page(request: Request, user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
+    return _app_page(request, "account.html", "account", user, db)
 
 
 @router.get("/home")
-def home_page(request: Request, account: IgAccount | None = Depends(get_optional_ig_account),
-        user: User | None = Depends(get_optional_user)):
-    return templates.TemplateResponse(request, "home.html", _page_context(account, "home", user))
+def home_page(request: Request, user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
+    return _app_page(request, "home.html", "home", user, db)
 
 
 @router.get("/analytics")
-def analytics_page(request: Request, account: IgAccount | None = Depends(get_optional_ig_account),
-        user: User | None = Depends(get_optional_user)):
-    return templates.TemplateResponse(request, "analytics.html", _page_context(account, "analytics", user))
+def analytics_page(request: Request, user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
+    return _app_page(request, "analytics.html", "analytics", user, db)
 
 
 @router.get("/inbox")
-def inbox_page(request: Request, account: IgAccount | None = Depends(get_optional_ig_account),
-        user: User | None = Depends(get_optional_user)):
+def inbox_page(request: Request, user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
     """Both tabs live here; the tab is ?tab=inbox|bots (state stays in the URL)."""
-    return templates.TemplateResponse(request, "inbox.html", _page_context(account, "inbox", user))
+    return _app_page(request, "inbox.html", "inbox", user, db)
 
 
 @router.get("/finance")
-def finance_page(request: Request, account: IgAccount | None = Depends(get_optional_ig_account),
-        user: User | None = Depends(get_optional_user)):
-    return templates.TemplateResponse(request, "finance.html", _page_context(account, "finance", user))
+def finance_page(request: Request, user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
+    return _app_page(request, "finance.html", "finance", user, db)
 
 
 @router.get("/competitors")
-def competitors_page(request: Request, account: IgAccount | None = Depends(get_optional_ig_account),
-        user: User | None = Depends(get_optional_user)):
-    return templates.TemplateResponse(request, "competitors.html", _page_context(account, "competitors", user))
+def competitors_page(request: Request, user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
+    return _app_page(request, "competitors.html", "competitors", user, db)

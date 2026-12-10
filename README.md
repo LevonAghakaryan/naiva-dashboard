@@ -55,6 +55,25 @@ POST /auth/password/change, /auth/logout-all → token_version += 1 (բոլոր 
 5 անհաջող փորձ 15 րոպեում (login/IP կամ user/IP) → 429։ Limiter-ը հիշողության մեջ է (production-ում՝ Redis)։
 Կոդը՝ `core/security.py`, `app/services/auth_service.py`, `app/routers/auth_api.py`, `app/dependencies.py` (`get_current_user`, `require_role`), թեստերը՝ `tests/test_auth.py`։
 
+## Email
+
+Գրանցվելուց հետո գնում է հաստատման նամակ. մինչև հղումը սեղմելը `/auth/login`-ը պատասխանում է `403 "email not verified"`։ Հղումը (`/verify-email?token=…`, 24 ժամ) հաստատում է email-ը և մտցնում հաշիվ (2FA-ով օգտատերը մտնում է ինքը)։ «Մոռացել եմ գաղտնաբառը»՝ `/forgot-password` → նամակ → `/reset-password?token=…` (30 րոպե, մեկ անգամ, բոլոր սարքերից դուրս, 2FA-ն մնում է)։
+
+```
+POST /auth/email/verify      {token}
+POST /auth/email/resend      {email}          → միշտ {ok}, որ չերևա՝ email-ը գրանցված է, թե ոչ
+POST /auth/password/forgot   {email}          → միշտ {ok}
+POST /auth/password/reset    {token, new_password}
+```
+Token-ները մեկանգամյա են, բազայում պահվում է միայն SHA-256-ը (`email_tokens`)։ Սահման՝ 3 նամակ մեկ հասցեին 15 րոպեում, 9-ը մեկ IP-ից (ավելին → 429)։
+
+**Ինչպես են ուղարկվում** (`EMAIL_BACKEND`, `app/integrations/email_sender.py`).
+- `console` (default)՝ նամակը տպվում է `run.py`-ի log-ում
+- `smtp`՝ լոկալ **Mailpit**. `docker run -d --name mailpit -p 8025:8025 -p 1025:1025 axllent/mailpit`, `.env`-ում `EMAIL_BACKEND=smtp`, նամակները՝ http://localhost:8025
+- `resend`՝ live. `RESEND_API_KEY`, `EMAIL_FROM=Creatorly <no-reply@ձեր-domain>`, `PUBLIC_BASE_URL=https://ձեր-domain` (domain-ը հաստատված Resend-ում)
+
+**Բազա**. `.venv\Scripts\python.exe scripts\dev\migrate.py db/migrations/2026-12-09_email.sql` (եղած օգտատերերը նշվում են հաստատված)։ Թեստերը՝ `tests/test_auth_email.py`։
+
 ## Կառուցվածք
 
 ```

@@ -13,6 +13,7 @@ from app.models import Conversation, Deal, Message
 from app.services.inbox_service import now
 from core.config import settings
 from scripts.seed import seed
+from tests.conftest import act_as
 
 
 @pytest.fixture
@@ -20,6 +21,7 @@ def client(db):
     seed(db, date.today())
     db.commit()
     app.dependency_overrides[get_db] = lambda: db
+    act_as(app, db)
     yield TestClient(app)
     app.dependency_overrides.clear()
 

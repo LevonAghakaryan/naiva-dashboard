@@ -28,8 +28,8 @@ from app.integrations.instagram_graph import (
     parse_ts,
     utcnow,
 )
-from app.models import IgAccount
-from app.repositories.instagram_repository import DEMO_PREFIX, InstagramRepository
+from app.models import IgAccount, User
+from app.repositories.instagram_repository import DEMO_PREFIX, InstagramRepository, is_placeholder
 from core.config import settings
 
 log = logging.getLogger(__name__)
@@ -68,6 +68,14 @@ class InstagramNoAccount(Exception):
     """The user finished the login but shared no (professional) Instagram account."""
 
 
+class InstagramTaken(Exception):
+    """This Instagram account is already connected to another Creatorly user."""
+
+
+class InstagramLimit(Exception):
+    """The user already has an Instagram account (one per user for now; plans come later)."""
+
+
 class SyncBusy(Exception):
     pass
 
@@ -101,22 +109,50 @@ class InstagramService:
 
     # ================================================================ connect
 
-    def connect(self, code: str) -> list[IgAccount]:
-        """OAuth callback: code → token → every Instagram account the user shared."""
+    def connect(self, code: str, user: User | None = None) -> list[IgAccount]:
+        """OAuth callback: code → token → the Instagram account(s) the user shared.
+        With `user` (the logged-in Creatorly user): one account per user. If several were shared,
+        the first one that isn't someone else's is connected."""
         if not settings.instagram_configured:
             raise InstagramNotConfigured("META_APP_ID / META_APP_SECRET / META_CONFIG_ID-ը .env-ում չկա")
         token = self.client_factory("", "").exchange_code(code)
         ids = self.client_factory(token.access_token, "").assigned_accounts()
         if not ids:
             raise InstagramNoAccount("Instagram-ի Professional հաշիվ չի ընտրվել")
-        return [self.connect_token(token.access_token, ig_id, token.expires_at) for ig_id in ids]
+        if user is None:
+            return [self.connect_token(token.access_token, ig_id, token.expires_at) for ig_id in ids]
+        taken: InstagramTaken | None = None
+        for ig_id in ids:
+            try:
+                return [self.connect_token(token.access_token, ig_id, token.expires_at, user)]
+            except InstagramTaken as e:
+                taken = e
+        raise taken  # every shared account belongs to someone else
 
-    def connect_token(self, access_token: str, ig_id: str, expires_at: datetime | None = None) -> IgAccount:
-        """Create/update the account for a token we already have (expires_at=None: never expires)."""
+    def connect_token(self, access_token: str, ig_id: str, expires_at: datetime | None = None,
+                      user: User | None = None) -> IgAccount:
+        """Create/update the account for a token we already have (expires_at=None: never expires).
+        user=None (scripts/instagram_local.py): a local owner is created for a new account."""
         profile = self.client_factory(access_token, ig_id).profile()
         account = self.repo.account_by_ig_id(profile.ig_user_id)
+        if user is not None:
+            mine = self.repo.accounts_of(user.id)
+            if account is not None and account.user_id != user.id:
+                owner = self.repo.db.get(User, account.user_id)
+                if owner is None or not is_placeholder(owner):
+                    raise InstagramTaken(f"@{profile.username}-ը միացված է Creatorly-ի այլ հաշվի")
+                if mine:
+                    raise InstagramLimit("Արդեն միացված է մեկ Instagram հաշիվ")
+                # Connected before logins existed: the user who just proved access to it takes it over, data included.
+                self.repo.hand_over(owner, user)
+                self.repo.db.refresh(account)  # user_id was changed by a bulk UPDATE
+                log.info("Instagram @%s handed over from placeholder user %s to user %s",
+                         profile.username, owner.id, user.id)
+            if account is None and mine:
+                raise InstagramLimit("Արդեն միացված է մեկ Instagram հաշիվ")
         if account is None:
-            user = self.repo.owner_for(profile.ig_user_id, profile.name or profile.username)
+            if user is None:
+                user = self.repo.owner_for(profile.ig_user_id, profile.name or profile.username)
             account = IgAccount(user_id=user.id, ig_user_id=profile.ig_user_id, username=profile.username)
             account.set_access_token(access_token)
             self.repo.add_account(account)

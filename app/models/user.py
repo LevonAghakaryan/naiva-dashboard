@@ -28,7 +28,9 @@ class User(Base):
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
     username: Mapped[str] = mapped_column(String(32), unique=True, index=True, default=_auto_username)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)  # always lowercase
-    password_hash: Mapped[str] = mapped_column(String(255))
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime)  # None = can't log in yet
+    google_sub: Mapped[str | None] = mapped_column(String(255), unique=True)  # None = Google not linked
+    password_hash: Mapped[str] = mapped_column(String(255))  # NO_PASSWORD = Google-only, can't log in with a password
     name: Mapped[str] = mapped_column(String(120))
     plan: Mapped[str] = mapped_column(Enum(*USER_PLANS, name="user_plan"), default="free", server_default="free")
     timezone: Mapped[str] = mapped_column(String(64), default="Asia/Yerevan", server_default="Asia/Yerevan")

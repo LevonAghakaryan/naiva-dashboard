@@ -1,6 +1,7 @@
 """Auth: registration, login (username/email), JWT access/refresh, TOTP 2FA, roles, rate limit."""
 from __future__ import annotations
 
+import re
 import time
 
 import pyotp
@@ -12,9 +13,10 @@ from fastapi import Depends
 from fastapi.testclient import TestClient
 
 from app.dependencies import get_db, require_role
+from app.integrations import email_sender
 from app.main import app
 from app.models import User
-from app.services.auth_service import login_limiter
+from app.services.auth_service import login_limiter, mail_ip_limiter, mail_limiter
 from core import security
 from core.config import settings
 
@@ -58,15 +60,35 @@ def client(db, monkeypatch, jwt_keys, clock):
     monkeypatch.setattr(settings, "auth_public_key_path", jwt_keys[1])
     monkeypatch.setattr(settings, "totp_encryption_key", Fernet.generate_key().decode())
     monkeypatch.setattr(security, "BCRYPT_ROUNDS", 4)
-    login_limiter.reset()
+    monkeypatch.setattr(settings, "email_backend", "memory")
+    monkeypatch.setattr(settings, "require_email_verification", True)
+    monkeypatch.setattr(settings, "public_base_url", "http://testserver")
+    email_sender.outbox.clear()
+    for limiter in (login_limiter, mail_limiter, mail_ip_limiter):
+        limiter.reset()
     app.dependency_overrides[get_db] = lambda: db
     yield TestClient(app)
     app.dependency_overrides.clear()
-    login_limiter.reset()
+    for limiter in (login_limiter, mail_limiter, mail_ip_limiter):
+        limiter.reset()
+    email_sender.outbox.clear()
 
 
-def register(client, username="anna", email="Anna@Example.com", password=PASSWORD):
-    return client.post("/auth/register", json={"username": username, "email": email, "password": password})
+def last_link(to: str, path: str) -> str:
+    """The token of the newest email to `to` whose link goes to `path` (/verify-email, /reset-password)."""
+    for mail in reversed(email_sender.outbox):
+        m = re.search(rf"{re.escape(path)}\?token=([\w-]+)", mail.text)
+        if mail.to == to.lower() and m:
+            return m.group(1)
+    raise AssertionError(f"no {path} email to {to}")
+
+
+def register(client, username="anna", email="Anna@Example.com", password=PASSWORD, verify=True):
+    """Registers; by default also clicks the verification link (most tests just need a usable user)."""
+    r = client.post("/auth/register", json={"username": username, "email": email, "password": password})
+    if verify and r.status_code == 201:
+        assert client.post("/auth/email/verify", json={"token": last_link(email, "/verify-email")}).status_code == 200
+    return r
 
 
 def login(client, login_value="anna", password=PASSWORD):
@@ -100,7 +122,7 @@ def test_register(client, db):
     r = register(client)
     assert r.status_code == 201
     body = r.json()
-    assert body == {"id": body["id"], "username": "anna", "email": "anna@example.com"}
+    assert body == {"id": body["id"], "username": "anna", "email": "anna@example.com", "email_verified": False}
     user = db.get(User, body["id"])
     assert user.password_hash != PASSWORD and user.password_hash.startswith("$2")
 

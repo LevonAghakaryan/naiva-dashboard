@@ -52,7 +52,8 @@
     root.dataset.totp = on ? "on" : "off";
     badge.textContent = on ? "Պաշտպանված է 2FA-ով" : "2FA-ն միացված չէ";
     badge.className = "ac-badge " + (on ? "is-on" : "is-warn");
-    document.querySelector("[data-pw-code]").hidden = !on;
+    const pwCode = document.querySelector("[data-pw-code]");  // absent for Google-only users
+    if (pwCode) pwCode.hidden = !on;
   };
 
   async function startSetup(btn) {
@@ -156,10 +157,10 @@
   }
 
   // ---------- password ----------
-  const pwForm = document.querySelector("[data-pw-form]");
-  const pwCard = pwForm.closest(".ac-card");
-  const pwOk = pwCard.querySelector("[data-pw-ok]");
-  pwForm.addEventListener("submit", async (e) => {
+  const pwForm = document.querySelector("[data-pw-form]");  // absent for Google-only users
+  const pwCard = pwForm?.closest(".ac-card");
+  const pwOk = pwCard?.querySelector("[data-pw-ok]");
+  pwForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
     pwOk.hidden = true;
     const data = {

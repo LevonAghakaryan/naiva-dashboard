@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
-from app.models import BackupCode, User
+from app.models import BackupCode, EmailToken, User
 
 
 class AuthRepository:
@@ -20,6 +20,9 @@ class AuthRepository:
 
     def get_by_email(self, email: str) -> User | None:
         return self.db.scalar(select(User).where(User.email == email))
+
+    def get_by_google_sub(self, sub: str) -> User | None:
+        return self.db.scalar(select(User).where(User.google_sub == sub))
 
     def taken(self, username: str, email: str) -> bool:
         return self.db.scalar(
@@ -45,6 +48,19 @@ class AuthRepository:
 
     def mark_used(self, code: BackupCode) -> None:
         code.used_at = datetime.now()
+
+    # ---------- email links (only the SHA-256 of a token is stored)
+    def add_email_token(self, user_id: int, purpose: str, token_hash: str, expires_at: datetime) -> None:
+        self.db.add(EmailToken(user_id=user_id, purpose=purpose, token_hash=token_hash, expires_at=expires_at))
+
+    def get_email_token(self, token_hash: str) -> EmailToken | None:
+        return self.db.scalar(select(EmailToken).where(EmailToken.token_hash == token_hash))
+
+    def spend_email_tokens(self, user_id: int, purpose: str) -> None:
+        """Every unused link of this kind stops working (a newer one replaces it, or one was used)."""
+        self.db.execute(update(EmailToken).where(
+            EmailToken.user_id == user_id, EmailToken.purpose == purpose, EmailToken.used_at.is_(None),
+        ).values(used_at=datetime.now()))
 
     def commit(self) -> None:
         self.db.commit()

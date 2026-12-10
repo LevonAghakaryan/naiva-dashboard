@@ -2,7 +2,7 @@ from typing import get_args
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
-from app.dependencies import get_competitor_service
+from app.dependencies import get_competitor_service, require_connected_ig
 from app.schemas.competitor import CompetitorIn, CompetitorsPageOut, Period
 from app.services.competitor_service import CompetitorService
 
@@ -20,13 +20,13 @@ def page(
     return service.page(days)
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, dependencies=[Depends(require_connected_ig)])
 def add(body: CompetitorIn, service: CompetitorService = Depends(get_competitor_service)):
     comp = service.add(body.username)
     return {"id": comp.id, "username": comp.username}
 
 
-@router.delete("/{competitor_id}", status_code=204)
+@router.delete("/{competitor_id}", status_code=204, dependencies=[Depends(require_connected_ig)])
 def remove(competitor_id: int, service: CompetitorService = Depends(get_competitor_service)):
     service.remove(competitor_id)
     return Response(status_code=204)

@@ -5,8 +5,8 @@
   GET  /api/instagram/status     → is the app configured, which account is connected, last sync
   POST /api/instagram/sync       → sync the current account now
 
-NOTE: there is no user auth yet, so these routes act for the local owner. Before deploying
-publicly they must require a logged-in user (PROJECT.md §12 «Auth»).
+All of them act for the logged-in Creatorly user: one Instagram account per user for now, and an
+Instagram account connected to one user can't be connected to another.
 """
 from __future__ import annotations
 
@@ -17,13 +17,20 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
-from app.dependencies import get_db, get_optional_ig_account
+from app.dependencies import (
+    get_connected_ig_account,
+    get_db,
+    get_optional_ig_account,
+    get_optional_user,
+)
 from app.integrations.instagram_graph import InstagramAuthError, InstagramClient, InstagramError
-from app.models import IgAccount
+from app.models import IgAccount, User
 from app.repositories.instagram_repository import DEMO_PREFIX, InstagramRepository
 from app.services.instagram_service import (
+    InstagramLimit,
     InstagramNoAccount,
     InstagramService,
+    InstagramTaken,
     SyncBusy,
 )
 from core.config import settings
@@ -62,8 +69,12 @@ def sync_in_background(account_id: int) -> None:
 
 
 @router.get("/auth/instagram/login", include_in_schema=False)
-def login():
+def login(user: User | None = Depends(get_optional_user)):
+    """The «Connect Instagram» button. The account goes to the logged-in Creatorly user."""
+    if user is None:
+        return RedirectResponse("/login?next=/analytics", status_code=303)
     _require_configured()
+    # A user who already has an account may go through again (fresh token); the callback refuses a second one.
     state = secrets.token_urlsafe(32)
     resp = RedirectResponse(InstagramClient.authorize_url(state), status_code=303)
     resp.set_cookie(
@@ -74,8 +85,11 @@ def login():
 
 
 @router.get("/auth/instagram/callback", include_in_schema=False)
-def callback(request: Request, background: BackgroundTasks, db: Session = Depends(get_db)):
+def callback(request: Request, background: BackgroundTasks, db: Session = Depends(get_db),
+             user: User | None = Depends(get_optional_user)):
     _require_configured()
+    if user is None:  # logged out while on the consent screen: never attach the account to nobody
+        return RedirectResponse("/login?next=/analytics", status_code=303)
     q = request.query_params
     expected = request.cookies.get(STATE_COOKIE) or ""
     if not expected or not secrets.compare_digest(expected, q.get("state") or ""):
@@ -86,9 +100,13 @@ def callback(request: Request, background: BackgroundTasks, db: Session = Depend
     if not code:
         return _back("error")
     try:
-        accounts = InstagramService(InstagramRepository(db)).connect(code)
+        accounts = InstagramService(InstagramRepository(db)).connect(code, user)
     except InstagramNoAccount:
         return _back("no_account")
+    except InstagramTaken:
+        return _back("taken")
+    except InstagramLimit:
+        return _back("limit")
     except InstagramError as e:
         log.warning("instagram connect failed: %s", e)
         return _back("error")
@@ -110,9 +128,9 @@ def status(account: IgAccount | None = Depends(get_optional_ig_account)):
 
 
 @router.post("/api/instagram/sync")
-def sync_now(db: Session = Depends(get_db), account: IgAccount | None = Depends(get_optional_ig_account)):
-    if account is None or account.ig_user_id.startswith(DEMO_PREFIX):
-        raise HTTPException(status_code=404, detail="Instagram հաշիվը միացված չէ")
+def sync_now(db: Session = Depends(get_db), account: IgAccount = Depends(get_connected_ig_account)):
+    if account.ig_user_id.startswith(DEMO_PREFIX):
+        raise HTTPException(status_code=409, detail="Դեմո հաշիվը Instagram-ի հետ չի sync-վում")
     repo = InstagramRepository(db)
     account = repo.get_account(account.id)  # bind to this session
     try:

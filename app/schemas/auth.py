@@ -89,6 +89,26 @@ class OkOut(BaseModel):
     ok: bool = True
 
 
+# ---------- email links
+class EmailIn(BaseModel):
+    email: EmailStr
+
+
+class TokenIn(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+
+
+class PasswordResetIn(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+    new_password: str = Field(min_length=8, max_length=72)
+
+    _pw = field_validator("new_password")(_password_bytes)
+
+
+class RegisterOut(UserOut):
+    email_verified: bool  # False → a link was emailed, login waits for it
+
+
 # ---------- web pages (cookies instead of tokens in the body)
 class WebLoginIn(BaseModel):
     login: str = Field(min_length=1, max_length=255, description="username or email")
@@ -96,7 +116,7 @@ class WebLoginIn(BaseModel):
 
 
 class WebLogin2faIn(BaseModel):
-    temp_token: str
+    temp_token: str | None = None  # None: «Sign in with Google» left it in the cr_2fa cookie
     code: str = Field(min_length=6, max_length=20)
 
 

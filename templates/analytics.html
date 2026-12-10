@@ -19,7 +19,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></svg>
         <span class="export-text">Թարմացնել</span>
       </button>
-      {% elif ig_configured %}
+      {% elif ig_configured and account %}{# no account: the banner above has the button #}
       <a class="btn btn-primary" id="ig-connect-btn" href="/auth/instagram/login">Միացնել Instagram</a>
       {% endif %}
       <div class="seg" role="group" aria-label="Ժամանակահատված" id="period">
