@@ -23,7 +23,7 @@ CREATE TABLE users (
   email         VARCHAR(255) NOT NULL UNIQUE,        -- lowercase
   password_hash VARCHAR(255) NOT NULL,               -- bcrypt
   name          VARCHAR(120) NOT NULL,
-  plan          ENUM('free','pro','business') NOT NULL DEFAULT 'free',
+  plan          ENUM('free','start','pro','business') NOT NULL DEFAULT 'free',
   timezone      VARCHAR(64) NOT NULL DEFAULT 'Asia/Yerevan',
   is_active     TINYINT(1) NOT NULL DEFAULT 1,
   role          ENUM('user','moderator','admin') NOT NULL DEFAULT 'user',

@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block title %}Փաթեթ և վճարումներ{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ asset('css/billing.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="bl" id="bl">
+  <header class="bl-head">
+    <h1>Փաթեթ և վճարումներ</h1>
+    <p class="bl-sub">Ընտրիր փաթեթը. վճարումը ամսական է և ավտոմատ, չեղարկել կարող ես ցանկացած պահի</p>
+  </header>
+
+  <div class="bl-mode" data-mode hidden></div>
+  <div class="bl-result" data-result role="status" hidden></div>
+  <div class="alert" data-error role="alert" hidden></div>
+
+  <section class="card bl-current" data-current hidden aria-label="Ընթացիկ բաժանորդագրություն"></section>
+
+  <section class="bl-plans" data-plans aria-label="Փաթեթներ">
+    <div class="card bl-plan is-loading"></div><div class="card bl-plan is-loading"></div>
+    <div class="card bl-plan is-loading"></div><div class="card bl-plan is-loading"></div>
+  </section>
+  <p class="bl-terms">
+    Վճարելով համաձայնում ես, որ ընտրած փաթեթի գումարը ամեն ամիս ավտոմատ կգանձվի նույն քարտից, մինչև
+    չեղարկես։ Չեղարկելուց հետո փաթեթը աշխատում է մինչև վճարված ժամանակահատվածի ավարտը։
+    Քարտի տվյալները մուտքագրվում են բանկի էջում, Creatorly-ն դրանք չի տեսնում և չի պահում։
+  </p>
+
+  {# Before the bank's page: the exact monthly amount + consent checkbox (Ameriabank terms 3.12.3) #}
+  <dialog class="bl-dialog" data-confirm aria-labelledby="bl-confirm-title">
+    <form method="dialog" class="bl-dialog-body">
+      <h2 id="bl-confirm-title" data-confirm-title></h2>
+      <div class="bl-dialog-price" data-confirm-price></div>
+      <label class="bl-consent">
+        <input type="checkbox" data-consent>
+        <span data-consent-text></span>
+      </label>
+      <p class="bl-muted">Քարտի տվյալները կմուտքագրես բանկի էջում։ Creatorly-ն դրանք չի տեսնում և չի պահում։</p>
+      <div class="alert" data-confirm-error role="alert" hidden></div>
+      <div class="bl-dialog-actions">
+        <button type="button" class="btn" data-confirm-close>Չեղարկել</button>
+        <button type="button" class="btn btn-primary" data-confirm-pay disabled>Անցնել վճարման</button>
+      </div>
+    </form>
+  </dialog>
+
+  <section class="card bl-history" aria-labelledby="bl-history-title">
+    <h2 id="bl-history-title">Վճարումների պատմություն</h2>
+    <div data-history><p class="bl-muted">Բեռնվում է…</p></div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ asset('js/billing.js') }}"></script>
+{% endblock %}

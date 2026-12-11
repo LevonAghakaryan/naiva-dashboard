@@ -9,7 +9,9 @@ from app.auth_cookies import set_access_cookie
 from app.routers import (
     analytics_api,
     auth_api,
+    billing_api,
     bots_api,
+    fake_ameria,
     google_auth,
     competitor_api,
     finance_api,
@@ -22,6 +24,13 @@ from app.routers import (
     webhooks_api,
 )
 from app.services.auth_service import AuthError
+from app.services import billing_worker
+from app.services.billing_service import (
+    BillingInvalid,
+    BillingNotFound,
+    BillingProviderFailed,
+    BillingUnavailable,
+)
 from app.services.bots_service import AiUnavailable, BotsInvalid, BotsNotFound, ProRequired
 from app.services.competitor_service import CompetitorInvalid, CompetitorNotFound
 from app.services.finance_service import FinanceInvalid, FinanceNotFound
@@ -34,8 +43,11 @@ async def lifespan(_: FastAPI):
     # Webhooks and queued DMs are processed by one background thread (settings.bots_worker).
     if settings.bots_worker:
         webhook_service.start_worker()
+    if settings.billing_worker and settings.billing_configured:
+        billing_worker.start_worker(settings.billing_worker_interval)
     yield
     webhook_service.stop_worker()
+    billing_worker.stop_worker()
 
 
 app = FastAPI(title=settings.app_name, debug=settings.debug, lifespan=lifespan)
@@ -45,6 +57,10 @@ logging.getLogger("uvicorn.error").info(
     "Instagram env: INSTAGRAM_ACCOUNT_ID=%s INSTAGRAM_ACCESS_TOKEN=%s GRAPH_API_VERSION=%s",
     bool(settings.instagram_account_id.strip()), bool(settings.instagram_access_token.strip()),
     settings.graph_api_version)
+if settings.ameria_fake:
+    logging.getLogger("uvicorn.error").warning(
+        "AMERIA_FAKE=true: payments go to the fake bank at %s (no real money). Never on the live server.",
+        settings.ameria_url)
 
 @app.middleware("http")
 async def _renew_access_cookie(request: Request, call_next):
@@ -71,6 +87,8 @@ app.include_router(media_api.router)
 app.include_router(instagram_api.router)
 app.include_router(instagram_live_api.router)
 app.include_router(webhooks_api.router)
+app.include_router(billing_api.router)
+app.include_router(fake_ameria.router)
 app.include_router(pages.router)
 
 
@@ -80,6 +98,7 @@ def _auth_error(_: Request, exc: AuthError):
     return JSONResponse(status_code=exc.status, content={"detail": str(exc)}, headers=headers)
 
 
+@app.exception_handler(BillingNotFound)
 @app.exception_handler(FinanceNotFound)
 @app.exception_handler(CompetitorNotFound)
 @app.exception_handler(InboxNotFound)
@@ -87,6 +106,7 @@ def _not_found(_: Request, exc: FinanceNotFound):
     return JSONResponse(status_code=404, content={"detail": str(exc)})
 
 
+@app.exception_handler(BillingInvalid)
 @app.exception_handler(FinanceInvalid)
 @app.exception_handler(CompetitorInvalid)
 @app.exception_handler(InboxInvalid)
@@ -122,6 +142,16 @@ def _send_failed(_: Request, exc: InboxSendFailed):
 @app.exception_handler(WindowClosed)
 def _window_closed(_: Request, exc: WindowClosed):
     return JSONResponse(status_code=409, content={"detail": str(exc), "code": "window_closed"})
+
+
+@app.exception_handler(BillingUnavailable)
+def _billing_unavailable(_: Request, exc: BillingUnavailable):
+    return JSONResponse(status_code=503, content={"detail": str(exc), "code": "billing_unavailable"})
+
+
+@app.exception_handler(BillingProviderFailed)
+def _billing_provider_failed(_: Request, exc: BillingProviderFailed):
+    return JSONResponse(status_code=502, content={"detail": str(exc), "code": "bank_failed"})
 
 
 @app.get("/api/health", tags=["system"])

@@ -96,6 +96,33 @@ class Settings(BaseSettings):
     # AI (replies, suggestions, «Փորձել»): shown in the UI as «Շուտով» until switched on (a future plan feature)
     ai_features: bool = False
 
+    # Billing (Free / Start / Pro / Business) through Ameriabank vPOS. README «Billing».
+    # ameria_fake = a fake Ameria inside this app (/dev/ameria): the same API, no bank, no money.
+    # NEVER true on the live server. Bank test: https://servicestest.ameriabank.am/VPOS,
+    # live: https://services.ameriabank.am/VPOS (credentials come from the bank's vPOS team).
+    ameria_fake: bool = False
+    ameria_base_url: str = ""  # empty + ameria_fake → {public_base_url}/dev/ameria
+    ameria_client_id: str = ""
+    ameria_username: str = ""
+    ameria_password: str = ""
+    ameria_lang: str = "am"  # the bank's payment page language: am / en / ru
+    ameria_order_id_start: int = 0  # OrderID sent to the bank = this + payments.id (the bank's test may give a range)
+    billing_retry_days: int = 1  # a failed monthly charge is retried after this many days …
+    billing_max_attempts: int = 3  # … and after this many failures the plan falls back to Free
+    billing_worker: bool = True  # background thread: monthly charges, unfinished payments, cancellations
+    billing_worker_interval: int = 300  # seconds between rounds
+
+    @property
+    def ameria_url(self) -> str:
+        if self.ameria_base_url.strip():
+            return self.ameria_base_url.strip().rstrip("/")
+        return f"{self.public_base_url.rstrip('/')}/dev/ameria" if self.ameria_fake else ""
+
+    @property
+    def billing_configured(self) -> bool:
+        return self.ameria_fake or bool(self.ameria_url and self.ameria_client_id and self.ameria_username
+                                        and self.ameria_password)
+
     @property
     def instagram_configured(self) -> bool:
         return bool(self.meta_app_id and self.meta_app_secret and self.meta_config_id)

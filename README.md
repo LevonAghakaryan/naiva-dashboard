@@ -74,6 +74,32 @@ Token-ները մեկանգամյա են, բազայում պահվում է մ�
 
 **Բազա**. `.venv\Scripts\python.exe scripts\dev\migrate.py db/migrations/2026-12-09_email.sql` (եղած օգտատերերը նշվում են հաստատված)։ Թեստերը՝ `tests/test_auth_email.py`։
 
+## Billing
+
+Փաթեթներ՝ Free · Start ֏3,000 · Pro ֏6,000 · Business ֏9,000 / ամիս (`plans` աղյուսակ, գինը կարդում է միայն սերվերը)։ Էջը՝ `/billing`։ Բանկը՝ **Ameriabank vPOS** (`app/integrations/payments/ameria.py`), այլ բանկ = նույն մեթոդներով մեկ նոր class (`payments/base.py`)։
+
+**Հոսքը**. «Ընտրել» → `POST /api/billing/checkout` → բանկի քարտի էջ (`InitPayment`, քարտը պահվում է `CardHolderID`-ով) → բանկը վերադարձնում է `/billing/return` → մենք **ինքներս** հարցնում ենք բանկին (`GetPaymentDetails`) և ստուգում OrderID-ն, գումարը, արժույթը → միայն հետո `users.plan`-ը փոխվում է։ Ameria-ն webhook չունի, return URL-ի պարամետրերին չենք վստահում։
+
+**Բանկի պայմաններից** (Ameriabank, ինտերնետ էքվայրինգ, 27.10.2026). «Ընտրել»-ից հետո պատուհանում երևում է ճշգրիտ ամսական գումարը և checkbox-ը, առանց որի checkout-ը 422 է (`accept_recurring`)։ Համաձայնության տեքստը, ժամը և IP-ն պահվում են վճարման մեջ (`payments.consent_*`), իսկ `subscriptions.consent_payment_id`-ն ցույց է տալիս, թե որ վճարման ժամանակ է այն տրվել (կետ 3.12.3, 9.4.2)։ Վճարումները պահվում են 3 տարի (կետ 3.9). օգտատիրոջը ջնջելիս `user_id`-ն դառնում է NULL, իսկ `user_email`-ը մնում է։
+
+**Ֆոնային worker** (`BILLING_WORKER`, 5 րոպեն մեկ, `app/services/billing_worker.py`). անավարտ վճարումները ստուգում է բանկում (1 ժամից հետո՝ չեղարկված), ամսական գանձում է պահված քարտից (`MakeBindingPayment`), չանցնելու դեպքում՝ `past_due`, կրկին փորձ `BILLING_RETRY_DAYS`-ից հետո, `BILLING_MAX_ATTEMPTS` ձախողումից հետո՝ Free։ Չեղարկելուց հետո փաթեթն աշխատում է մինչև ժամկետի ավարտը, գանձում այլևս չկա։ Ամեն քայլ անցնում է `payment_events`-ի եզակի բանալիով, ուստի կրկնակի ակտիվացում կամ կրկնակի գանձում չի լինի։
+
+```
+GET  /api/billing/page                     փաթեթներ, բաժանորդագրություն, պատմություն
+POST /api/billing/checkout   {plan_code}   → {redirect_url}
+POST /api/billing/cancel | /resume
+POST /api/billing/payments/{id}/refund     միայն admin
+```
+
+**Լոկալ, առանց բանկի** (`AMERIA_FAKE=true`). կեղծ Ameria-ն նույն API-ով աշխատում է հենց հավելվածում (`/dev/ameria`, `app/routers/fake_ameria.py`)։ Քարտի էջում կոճակներ են՝ հաջող, գումարը բավարար չէ, 3-D Secure-ի սխալ, չեղարկում, ինչպես նաև ընտրություն, թե արդյոք ապագա ամսական գանձումները կհաջողվեն։ Վիճակը պահվում է `data/fake_ameria.json`-ում (ջնջել՝ սկսելու համար զրոյից)։ Ամսական գանձումը փորձելու համար, առանց մեկ ամիս սպասելու (`run.py`-ը պետք է աշխատի).
+```
+.venv\Scripts\python.exe scripts\billing_tick.py --end-period you@example.com
+```
+
+**Բանկի test-ին միանալը**. `AMERIA_FAKE=false`, `AMERIA_BASE_URL=https://servicestest.ameriabank.am/VPOS`, `AMERIA_CLIENT_ID/USERNAME/PASSWORD`՝ բանկի vPOS թիմից (`AMERIA_ORDER_ID_START`, եթե տան OrderID-ների միջակայք)։ Live՝ `https://services.ameriabank.am/VPOS` + live տվյալներ + `PUBLIC_BASE_URL=https://ձեր-domain`։ Ameria-ի դաշտերը վերցված են հրապարակային մեթոդների ցանկից և բաց SDK-ներից, դեռ չեն ստուգվել բանկի հետ. առաջին test-ի ժամանակ ստուգել `ameria.py`-ը։
+
+**Բազա**. `.venv\Scripts\python.exe scripts\dev\migrate.py db/migrations/2026-12-11_billing.sql`, հետո `2026-12-11_billing_consent.sql`։ Թեստերը՝ `tests/test_billing.py`։
+
 ## Կառուցվածք
 
 ```

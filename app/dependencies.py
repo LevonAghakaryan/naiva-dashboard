@@ -8,21 +8,25 @@ from sqlalchemy.orm import Session
 
 from app.auth_cookies import ACCESS_COOKIE, REFRESH_COOKIE
 from app.integrations import email_sender
+from app.integrations.payments import PaymentProvider, get_payment_provider
 from app.models import IgAccount, User
 from app.repositories.analytics_repository import AnalyticsRepository
 from app.repositories.auth_repository import AuthRepository
+from app.repositories.billing_repository import BillingRepository
 from app.repositories.bots_repository import BotsRepository
 from app.repositories.competitor_repository import CompetitorRepository
 from app.repositories.finance_repository import FinanceRepository
 from app.repositories.inbox_repository import InboxRepository
 from app.services.analytics_service import AnalyticsService
 from app.services.auth_service import AuthError, AuthService
+from app.services.billing_service import BillingService
 from app.services.bots_service import BotsService
 from app.services.competitor_service import CompetitorService
 from app.services.finance_service import FinanceService
 from app.services.home_service import HomeService
 from app.services.inbox_service import InboxService
 from core import security
+from core.config import settings
 from core.database import SessionLocal
 
 NO_ACCOUNT_MESSAGE = "Instagram-ը միացված չէ։ Միացրու այն, որ օգտվես այս հնարավորությունից։"
@@ -197,3 +201,24 @@ def get_home_service(
         CompetitorService(CompetitorRepository(db), AnalyticsRepository(db), account),
         FinanceRepository(db),
     )
+
+
+def billing_mode() -> str | None:
+    """fake = the in-app fake bank, test = the bank's test server, live = real money."""
+    if not settings.billing_configured:
+        return None
+    if settings.ameria_fake and not settings.ameria_base_url.strip():
+        return "fake"
+    return "test" if "servicestest" in settings.ameria_url else "live"
+
+
+def billing_service_for(db: Session, provider: PaymentProvider | None) -> BillingService:
+    """Also used by the billing worker and scripts/billing_tick.py."""
+    return BillingService(BillingRepository(db), provider, public_base_url=settings.public_base_url,
+                          order_id_start=settings.ameria_order_id_start, retry_days=settings.billing_retry_days,
+                          max_attempts=settings.billing_max_attempts, mode=billing_mode())
+
+
+def get_billing_service(db: Session = Depends(get_db),
+                        provider: PaymentProvider | None = Depends(get_payment_provider)) -> BillingService:
+    return billing_service_for(db, provider)

@@ -4,9 +4,10 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from app.auth_cookies import set_auth_cookies
-from app.dependencies import get_auth_service, get_db, get_optional_user, user_ig_account
+from app.dependencies import get_auth_service, get_billing_service, get_db, get_optional_user, user_ig_account
 from app.models import IgAccount, User
 from app.services.auth_service import AuthError, AuthService
+from app.services.billing_service import BillingService, BillingUnavailable
 from core.config import BASE_DIR, settings
 
 router = APIRouter(include_in_schema=False)
@@ -139,3 +140,20 @@ def finance_page(request: Request, user: User | None = Depends(get_optional_user
 @router.get("/competitors")
 def competitors_page(request: Request, user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
     return _app_page(request, "competitors.html", "competitors", user, db)
+
+
+@router.get("/billing")
+def billing_page(request: Request, user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
+    return _app_page(request, "billing.html", "billing", user, db)
+
+
+@router.get("/billing/return")
+def billing_return(orderID: str | None = None, service: BillingService = Depends(get_billing_service)):  # noqa: N803
+    """The bank sends the browser here after paying. The query is only a hint: the service asks the
+    bank itself (GetPaymentDetails) before anything is activated."""
+    try:
+        order_id = int(orderID) if orderID and orderID.isdigit() else None
+        result = service.handle_return(order_id)
+    except BillingUnavailable:
+        result = "unknown"
+    return RedirectResponse(f"/billing?result={result}", status_code=303)

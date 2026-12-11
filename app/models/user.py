@@ -13,7 +13,7 @@ from core.database import Base
 if TYPE_CHECKING:
     from app.models.ig_account import IgAccount
 
-USER_PLANS = ("free", "pro", "business")
+USER_PLANS = ("free", "start", "pro", "business")
 USER_ROLES = ("user", "moderator", "admin")
 
 
