@@ -1,0 +1,50 @@
+/* Creatorly — public info pages (/about, /contacts, /terms, /refund, /privacy, /payment-security)
+   + the shared legal links / card logos (templates/partials/legal.html). Tokens: main.css/theme.css */
+.lg-body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); }
+.lg-in { max-width: 860px; margin: 0 auto; padding: 0 20px; box-sizing: border-box; }
+.lg-top { border-bottom: 1px solid var(--border); background: var(--card); }
+.lg-top-in { display: flex; align-items: center; justify-content: space-between; min-height: 64px; }
+.lg-top .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; font-weight: 800; }
+.lg-main { padding-top: 28px; padding-bottom: 40px; display: flex; flex-direction: column; gap: 16px; }
+.lg-placeholder {
+  padding: 12px 16px; border-radius: 12px; font-size: 14px; line-height: 1.5;
+  background: var(--amber-bg); color: var(--amber-text);
+}
+.lg-doc { padding: 32px; line-height: 1.7; font-size: 15px; }
+.lg-doc h1 { margin: 0 0 18px; font-size: 28px; letter-spacing: -.4px; line-height: 1.25; }
+.lg-doc h2 { margin: 26px 0 8px; font-size: 18px; }
+.lg-doc p { margin: 0 0 12px; }
+.lg-doc ul, .lg-doc ol { margin: 0 0 12px; padding-left: 22px; }
+.lg-doc li { margin-bottom: 4px; }
+.lg-doc a { color: var(--accent); }
+.lg-doc table { width: 100%; border-collapse: collapse; margin: 6px 0 14px; font-size: 14px; }
+.lg-doc th, .lg-doc td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.lg-doc th { color: var(--muted); font-weight: 600; }
+.lg-doc .lg-plan-feats { margin: 4px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
+.lg-updated { margin-top: 24px !important; color: var(--muted); font-size: 13px; }
+.lg-dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 20px; margin: 0 0 12px; }
+.lg-dl dt { color: var(--muted); }
+.lg-dl dd { margin: 0; font-weight: 600; }
+
+.lg-foot { border-top: 1px solid var(--border); padding: 22px 0 30px; font-size: 13px; color: var(--muted); }
+.lg-foot-in { display: flex; flex-direction: column; gap: 14px; }
+.lg-foot-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+/* shared: links + card logos (also used on the landing, auth and app pages) */
+.legal-links { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; }
+.legal-links a { color: var(--muted); text-decoration: none; }
+.legal-links a:hover { color: var(--text); text-decoration: underline; }
+.legal-cards { display: inline-flex; gap: 6px; align-items: center; }
+.legal-cards img { display: block; height: 24px; width: auto; }
+.app-legal { margin-top: auto; padding-top: 18px; border-top: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+.au-legal { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 24px 16px; text-align: center; }
+.au-legal .legal-links { justify-content: center; }
+
+@media (max-width: 560px) {
+  .lg-doc { padding: 20px; }
+  .lg-doc h1 { font-size: 23px; }
+  .lg-dl { grid-template-columns: 1fr; gap: 2px; }
+  .lg-dl dd { margin-bottom: 8px; }
+}

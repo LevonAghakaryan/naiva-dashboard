@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
@@ -6,6 +8,8 @@ from sqlalchemy.orm import Session
 from app.auth_cookies import set_auth_cookies
 from app.dependencies import get_auth_service, get_billing_service, get_db, get_optional_user, user_ig_account
 from app.models import IgAccount, User
+from app.plan_features import PLAN_INFO
+from app.repositories.billing_repository import BillingRepository
 from app.services.auth_service import AuthError, AuthService
 from app.services.billing_service import BillingService, BillingUnavailable
 from core.config import BASE_DIR, settings
@@ -157,3 +161,36 @@ def billing_return(orderID: str | None = None, service: BillingService = Depends
     except BillingUnavailable:
         result = "unknown"
     return RedirectResponse(f"/billing?result={result}", status_code=303)
+
+
+# ---------- public info pages (Ameriabank terms 4.10: about, contacts, services, refund, privacy, card security)
+LEGAL_PAGES = {"about": "about", "contacts": "contacts", "terms": "terms", "refund": "refund",
+               "privacy": "privacy", "payment-security": "payment_security"}
+LEGAL_UPDATED = "13.12.2026"
+
+
+def _legal_context(db: Session, user: User | None) -> dict:
+    plans = [{
+        "code": p.code, "name": p.name, "price": float(p.price_amd), "months": p.period_months,
+        "title": PLAN_INFO.get(p.code, {}).get("title"), "for_": PLAN_INFO.get(p.code, {}).get("for", ""),
+        "features": PLAN_INFO.get(p.code, {}).get("features", []),
+    } for p in BillingRepository(db).plans()]
+    return {
+        "app_name": settings.app_name, "current_user": user, "plans": plans, "updated": LEGAL_UPDATED,
+        "year": date.today().year,
+        "c": {"name": settings.company_name, "tax_id": settings.company_tax_id, "address": settings.company_address,
+              "phone": settings.company_phone, "email": settings.company_email, "hours": settings.company_hours,
+              "placeholder": settings.company_placeholder},
+        "reminder_days": settings.billing_reminder_days, "retry_days": settings.billing_retry_days,
+        "max_attempts": settings.billing_max_attempts, "card_check": settings.billing_card_check_amount,
+    }
+
+
+def _legal_route(template: str):
+    def page(request: Request, user: User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
+        return templates.TemplateResponse(request, f"legal/{template}.html", _legal_context(db, user))
+    return page
+
+
+for _path, _template in LEGAL_PAGES.items():  # public, no login
+    router.add_api_route(f"/{_path}", _legal_route(_template), methods=["GET"], name=f"legal_{_template}")

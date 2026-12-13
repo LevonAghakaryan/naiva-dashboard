@@ -1,0 +1,24 @@
+{# Links the bank requires on the site (Ameriabank terms 4.10) + accepted cards (4.10.11).
+   Usage: {% import "partials/legal.html" as legal %} … {{ legal.cards() }} {{ legal.links() }} #}
+
+{% macro links(cls="legal-links") %}
+{% set LEGAL_PAGES = [
+  ("/about", "Մեր մասին"),
+  ("/contacts", "Կոնտակտներ"),
+  ("/terms", "Ծառայության պայմաններ"),
+  ("/refund", "Վերադարձ և չեղարկում"),
+  ("/privacy", "Գաղտնիություն և cookie-ներ"),
+  ("/payment-security", "Վճարման անվտանգություն"),
+] %}
+<nav class="{{ cls }}" aria-label="Տեղեկատվություն">
+  {% for href, label in LEGAL_PAGES %}<a href="{{ href }}">{{ label }}</a>{% endfor %}
+</nav>
+{% endmacro %}
+
+{% macro cards(cls="legal-cards") %}
+<span class="{{ cls }}" aria-label="Ընդունվող քարտեր՝ Visa, Mastercard, ArCa">
+  <img src="/static/img/cards/visa.svg" alt="Visa" width="42" height="27">
+  <img src="/static/img/cards/mastercard.svg" alt="Mastercard" width="42" height="27">
+  <img src="/static/img/cards/arca.svg" alt="ArCa" width="42" height="27">
+</span>
+{% endmacro %}

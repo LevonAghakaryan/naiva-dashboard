@@ -17,15 +17,32 @@
         <tr><td style="background:#FFFFFF;border:1px solid #E5E9F0;border-radius:16px;padding:28px 24px;">
           <h1 style="margin:0 0 12px;font-size:20px;line-height:1.35;">{{ title }}</h1>
           <p style="margin:0 0 22px;font-size:15px;line-height:1.6;color:#334155;">{{ intro }}</p>
+          {% if rows %}
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px;border-collapse:collapse;font-size:14px;">
+            {% for label, value in rows %}
+            <tr>
+              <td style="padding:8px 0;border-bottom:1px solid #EEF1F5;color:#64748B;">{{ label }}</td>
+              <td style="padding:8px 0;border-bottom:1px solid #EEF1F5;text-align:right;font-weight:600;">{{ value }}</td>
+            </tr>
+            {% endfor %}
+          </table>
+          {% endif %}
+          {% if url %}
           <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:10px;background:#2563EB;">
             <a href="{{ url }}" style="display:inline-block;padding:12px 22px;font-size:15px;font-weight:600;color:#FFFFFF;text-decoration:none;border-radius:10px;">{{ button }}</a>
           </td></tr></table>
+          {% if show_link %}
           <p style="margin:22px 0 6px;font-size:13px;line-height:1.5;color:#64748B;">Եթե կոճակը չի աշխատում, բացիր այս հղումը.</p>
           <p style="margin:0 0 18px;font-size:13px;line-height:1.5;word-break:break-all;"><a href="{{ url }}" style="color:#2563EB;">{{ url }}</a></p>
+          {% else %}
+          <div style="height:18px"></div>
+          {% endif %}
+          {% endif %}
           <p style="margin:0;font-size:13px;line-height:1.5;color:#64748B;">{{ note }}</p>
         </td></tr>
         <tr><td style="padding:16px 4px 0;font-size:12px;line-height:1.5;color:#94A3B8;">
           Այս նամակն ավտոմատ է ուղարկվել {{ app_name }}-ից։ Պատասխանել պետք չէ։
+          {% if footer %}<br>{{ footer }}{% endif %}
         </td></tr>
       </table>
     </td></tr>

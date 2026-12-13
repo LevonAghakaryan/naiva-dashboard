@@ -10,6 +10,7 @@
   <script src="{{ asset('js/theme.js') }}"></script>
   <link rel="stylesheet" href="{{ asset('css/theme.css') }}">
   <link rel="stylesheet" href="{{ asset('css/main.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/legal.css') }}">
   {% block head %}{% endblock %}
 </head>
 <body data-page="{{ active }}">
@@ -110,6 +111,8 @@
     </div>
     {% endif %}
     {% block content %}{% endblock %}
+    {% import "partials/legal.html" as legal %}
+    <footer class="app-legal">{{ legal.links() }}{{ legal.cards() }}</footer>
   </main>
 </div>
 

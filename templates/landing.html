@@ -11,6 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Armenian:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ asset('css/theme.css') }}">
   <link rel="stylesheet" href="{{ asset('css/landing.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/legal.css') }}">
 </head>
 <body>
 {# Spec: creatorly-landing.md (Landing.dc.html). Light/Dark: creatorly-dark-light-mode.md #}
@@ -53,8 +54,8 @@
   ("Creatorly-ն կարո՞ղ է ինչ-որ բան փոստել կամ ջնջել իմ Instagram-ում։", "Ոչ։ Մենք կարդում ենք վիճակագրությունն ու նամակները, իսկ գրում ենք միայն այն պատասխանները, որոնք դու ես թույլատրել բոտի կանոններում։ Փոստեր չենք հրապարակում ու չենք ջնջում։"),
   ("Ի՞նչ հաշիվ է պետք։", "Instagram Business կամ Creator հաշիվ։ Անձնական հաշիվը կարելի է անվճար փոխել Creator-ի Instagram-ի կարգավորումներում։"),
   ("Կարո՞ղ եմ չեղարկել ցանկացած պահի։", "Այո։ Չեղարկում ես մեկ սեղմումով։ Պլանը գործում է մինչև վճարված ժամանակահատվածի ավարտը, հետո գումար չի գանձվում։"),
-  ("Ի՞նչ է լինում տվյալներիս հետ, եթե ջնջեմ հաշիվը։", "Instagram-ի կապն անմիջապես անջատվում է, իսկ քո բոլոր տվյալները մշտապես ջնջվում են մեր սերվերներից։"),
-  ("Կարո՞ղ եմ հետո փոխել պլանը։", "Այո, ցանկացած պահի կարող ես անցնել ավելի բարձր կամ ցածր պլանի։ Տարբերությունը հաշվարկվում է համամասնորեն։"),
+  ("Ի՞նչ է լինում տվյալներիս հետ, եթե ջնջեմ հաշիվը։", "Գրիր մեզ, և քո հաշիվը, Instagram-ի կապն ու վիճակագրությունը կջնջենք մեր սերվերներից։ Միայն վճարումների գրառումները (գումար, ամսաթիվ, էլ. փոստ) պահվում են 3 տարի, ինչպես պահանջում են բանկի կանոնները։ Քարտի տվյալները մենք ընդհանրապես չենք պահում։"),
+  ("Կարո՞ղ եմ հետո փոխել պլանը։", "Այո, ցանկացած պահի «Փաթեթ» էջից կարող ես անցնել այլ պլանի։ Նոր պլանը վճարվում է ամբողջությամբ և սկսվում է նոր ամսով՝ այդ օրվանից։ Նախորդ պլանի չօգտագործված օրերի համար գումար չի վերադարձվում։"),
 ] %}
 {% macro icon(d, size=20, sw="2.1") %}<svg width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="{{ sw }}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ d }}"></path></svg>{% endmacro %}
 {% macro logo(size=34, radius=10, font=17) %}<span style="width: {{ size }}px; height: {{ size }}px; border-radius: {{ radius }}px; background: linear-gradient(135deg, #F472B6, #8B5CF6 50%, #2563EB); display: grid; place-items: center; color: #fff; font-weight: 800; font-size: {{ font }}px; flex: none" aria-hidden="true">C</span>{% endmacro %}
@@ -130,7 +131,7 @@
 <div class="in" style="display: flex; flex-direction: column; gap: 32px">
 <div style="display: flex; gap: 24px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap">
 <div style="display: flex; flex-direction: column; gap: 12px; max-width: 640px"><span style="align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #A7F3D0; background: rgba(16,185,129,.14); padding: 6px 12px; border-radius: 999px">🔒 Անվտանգություն</span><h2 class="h2" style="color: #fff">Քո տվյալները քոնն են</h2><p class="lead" style="color: #A5B4CF">Գիտենք, որ վիճակագրությունը, նամակներն ու եկամուտը շատ անձնական են։ Դրա համար Creatorly-ն կառուցել ենք այնպես, որ քո տվյալները ամեն պահի քո վերահսկողության տակ լինեն։</p></div>
-<a href="#" style="font-size: 14px; font-weight: 700; color: #C7D2FE; white-space: nowrap">Գաղտնիության քաղաքականություն →</a>
+<a href="/privacy" style="font-size: 14px; font-weight: 700; color: #C7D2FE; white-space: nowrap">Գաղտնիության քաղաքականություն →</a>
 </div>
 <div class="sec">
 {% for t, d, ic in secs %}
@@ -154,7 +155,7 @@
 <h3 style="margin: 0; font-size: 16px; font-weight: 700; color: #fff">{{ t }}</h3><p style="margin: 0; font-size: 14px; line-height: 1.6; color: #A5B4CF">{{ d }}</p></div>
 {% endfor %}
 </div>
-<div style="display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 16px 18px; border-radius: 16px; background: rgba(16,185,129,.08); border: 1px solid rgba(16,185,129,.25)"><span style="font-size: 14px; color: #D1FAE5; line-height: 1.5; flex: 1; min-width: 220px"><b style="color: #fff">Ուզու՞մ ես հեռանալ։</b> Կարգավորումներում մեկ սեղմումով անջատում ես Instagram-ը ու ջնջում ես հաշիվը։ Քո բոլոր տվյալները մշտապես ջնջվում են մեր սերվերներից։</span></div>
+<div style="display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 16px 18px; border-radius: 16px; background: rgba(16,185,129,.08); border: 1px solid rgba(16,185,129,.25)"><span style="font-size: 14px; color: #D1FAE5; line-height: 1.5; flex: 1; min-width: 220px"><b style="color: #fff">Ուզու՞մ ես հեռանալ։</b> Բաժանորդագրությունը չեղարկում ես մեկ սեղմումով, իսկ հաշիվը ջնջելու համար բավական է գրել մեզ։ Քո տվյալները ջնջվում են մեր սերվերներից, մնում են միայն վճարումների գրառումները՝ 3 տարի, բանկի կանոններով։</span></div>
 </div>
 </section>
 
@@ -176,6 +177,7 @@
 </div>
 {% endfor %}
 </div>
+<p style="margin: 0; display: flex; justify-content: center">{% import "partials/legal.html" as legal_p %}{{ legal_p.cards() }}</p>
 <p style="margin: 0; text-align: center; font-size: 13px; color: var(--c-5b6577)">Վճարում քարտով (Visa, Mastercard, ArCa)։ Վճարման տվյալները մշակում է վճարային համակարգը, մենք քարտիդ տվյալները չենք պահում։</p>
 </div>
 </section>
@@ -203,7 +205,7 @@
 <footer style="border-top: 1px solid var(--c-f1f5f9); padding: 28px 0">
 <div class="in" style="display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; font-size: 13px; color: var(--c-5b6577)">
 <span style="display: flex; align-items: center; gap: 8px">{{ logo(24, 7, 12) }}© {{ year or 2026 }} Creatorly</span>
-<span style="display: flex; gap: 16px; flex-wrap: wrap"><a href="#">Գաղտնիության քաղաքականություն</a><a href="#">Օգտագործման պայմաններ</a><a href="#">Կապ</a></span>
+{% import "partials/legal.html" as legal %}{{ legal.links() }}{{ legal.cards() }}
 </div>
 </footer>
 </div>

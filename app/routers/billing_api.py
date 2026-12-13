@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Request, Response
 
 from app.dependencies import get_billing_service, get_current_active_user, require_role
 from app.models import User
-from app.schemas.billing import BillingPageOut, CheckoutIn, CheckoutOut
+from app.schemas.billing import BillingPageOut, CardChangeIn, CheckoutIn, CheckoutOut
 from app.services.billing_service import BillingService
 
 router = APIRouter(prefix="/api/billing", tags=["billing"])
@@ -21,6 +21,15 @@ def checkout(data: CheckoutIn, request: Request, user: User = Depends(get_curren
     accept_recurring must be true (the consent checkbox); its text, time and IP are stored."""
     ip = request.client.host if request.client else None
     return service.checkout(user, data.plan_code, accept_recurring=data.accept_recurring, ip=ip)
+
+
+@router.post("/card", response_model=CheckoutOut)
+def change_card(data: CardChangeIn, request: Request, user: User = Depends(get_current_active_user),
+                service: BillingService = Depends(get_billing_service)):
+    """«Փոխել քարտը»: a small check payment on the bank's page saves the new card; it is refunded at once.
+    accept_recurring must be true (consent to charge the new card)."""
+    ip = request.client.host if request.client else None
+    return service.start_card_change(user, accept_recurring=data.accept_recurring, ip=ip)
 
 
 @router.post("/cancel", status_code=204)

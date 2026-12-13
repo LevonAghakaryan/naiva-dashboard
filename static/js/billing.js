@@ -1,4 +1,4 @@
-// Creatorly — «Փաթեթ և վճարումներ» (/billing): plans, checkout (→ the bank's page), cancel/resume, history.
+// Creatorly — «Փաթեթ և վճարումներ» (/billing): plans, checkout (→ the bank's page), card change, cancel/resume, history.
 // API: /api/billing/* (numbers come raw, formatting is here via window.fmt).
 (() => {
   const root = document.getElementById("bl");
@@ -10,6 +10,7 @@
 
   const RESULTS = {
     paid: ["is-ok", "Վճարումը հաջողվեց, փաթեթը միացված է ✓"],
+    card: ["is-ok", "Քարտը փոխված է ✓ Ստուգման գումարը վերադարձվում է քարտին։"],
     failed: ["is-bad", "Վճարումը չհաջողվեց։ Քարտից գումար չի գանձվել։ Փորձիր նորից կամ այլ քարտով։"],
     canceled: ["is-bad", "Վճարումը չեղարկվեց։"],
     pending: ["is-wait", "Վճարումը դեռ մշակվում է։ Մի քանի րոպեից էջը թարմացրու։"],
@@ -21,6 +22,7 @@
     canceled: ["is-off", "Չեղարկված"],
     expired: ["is-off", "Ավարտված"],
   };
+  const KIND = { renewal: "ամսական", card_change: "քարտի ստուգում" };
   const PAY_STATUS = { paid: "Վճարված", failed: "Մերժված", canceled: "Չեղարկված", pending: "Սպասման մեջ", refunded: "Վերադարձված" };
 
   function date(iso) {
@@ -82,14 +84,17 @@
       line = `Ավարտվել է՝ ${date(sub.current_period_end)}`;
     }
     let action = "";
-    if (live && !sub.cancel_at_period_end) action = '<button class="btn btn-danger" data-cancel>Չեղարկել բաժանորդագրությունը</button>';
+    if (live && !sub.cancel_at_period_end) {
+      action = (page.available ? '<button class="btn" data-card>Փոխել քարտը</button>' : "")
+        + '<button class="btn btn-danger" data-cancel>Չեղարկել բաժանորդագրությունը</button>';
+    }
     if (sub.status === "active" && sub.cancel_at_period_end) action = '<button class="btn btn-primary" data-resume>Վերականգնել</button>';
     box.innerHTML = `
       <div class="bl-current-main">
         <div class="bl-current-name">${esc(sub.plan_name)}<span class="bl-status ${cls}">${label}</span></div>
         <div class="bl-current-line">${line}</div>
       </div>
-      ${action}`;
+      <div class="bl-current-actions">${action}</div>`;
     box.hidden = false;
   }
 
@@ -116,6 +121,7 @@
           ${current ? '<span class="bl-plan-tag">Ընթացիկ</span>' : ""}
           <div class="bl-plan-name">${esc(p.name)}</div>
           <div class="bl-plan-price">${fmt.amd(p.price_amd)} <small>/ ${months}</small></div>
+          ${p.features?.length ? `<ul class="bl-features">${p.features.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : ""}
           ${btn}
         </div>`;
     }).join("");
@@ -131,7 +137,7 @@
         <tbody>${page.payments.map((p) => `
           <tr>
             <td>${date(p.paid_at || p.created_at)}</td>
-            <td>${esc(p.plan_name)}${p.kind === "renewal" ? ' <span class="bl-muted">· ամսական</span>' : ""}</td>
+            <td>${esc(p.plan_name)}${KIND[p.kind] ? ` <span class="bl-muted">· ${KIND[p.kind]}</span>` : ""}</td>
             <td>${esc(p.card_mask || "—")}</td>
             <td class="num">${fmt.amd(p.amount)}</td>
             <td><span class="bl-pay is-${p.status}">${PAY_STATUS[p.status] || p.status}</span>
@@ -146,7 +152,9 @@
   const consent = dialog.querySelector("[data-consent]");
   const payBtn = dialog.querySelector("[data-confirm-pay]");
   let plans = [];
-  let chosen = null;
+  let current = null; // page.subscription
+  let checkAmount = 10;
+  let chosen = null; // a plan, or "card" for «Փոխել քարտը»
 
   function dialogError(text) {
     const box = dialog.querySelector("[data-confirm-error]");
@@ -161,6 +169,22 @@
     dialog.querySelector("[data-confirm-title]").textContent = `${chosen.name} փաթեթ`;
     dialog.querySelector("[data-confirm-price]").innerHTML = `${fmt.amd(chosen.price_amd)} <small>/ ${months}, ավտոմատ</small>`;
     dialog.querySelector("[data-consent-text]").textContent = chosen.consent_text;
+    payBtn.textContent = "Անցնել վճարման";
+    showDialog();
+  }
+
+  function openCardChange() {
+    if (!current?.card_consent_text) return;
+    chosen = "card";
+    dialog.querySelector("[data-confirm-title]").textContent = "Փոխել քարտը";
+    dialog.querySelector("[data-confirm-price]").innerHTML =
+      `${fmt.amd(checkAmount)} <small>ստուգում, անմիջապես կվերադարձվի</small>`;
+    dialog.querySelector("[data-consent-text]").textContent = current.card_consent_text;
+    payBtn.textContent = "Անցնել բանկի էջ";
+    showDialog();
+  }
+
+  function showDialog() {
     consent.checked = false;
     payBtn.disabled = true;
     dialogError("");
@@ -174,8 +198,9 @@
     payBtn.disabled = true;
     dialogError("");
     try {
-      const { redirect_url } = await api("POST", "/api/billing/checkout",
-        { plan_code: chosen.code, accept_recurring: true });
+      const { redirect_url } = chosen === "card"
+        ? await api("POST", "/api/billing/card", { accept_recurring: true })
+        : await api("POST", "/api/billing/checkout", { plan_code: chosen.code, accept_recurring: true });
       location.assign(redirect_url); // the bank's card page
     } catch (e) {
       if (e.message) dialogError(e.message);
@@ -187,6 +212,8 @@
     try {
       const page = await api("GET", "/api/billing/page");
       plans = page.plans;
+      current = page.subscription;
+      checkAmount = page.card_check_amount;
       renderMode(page.mode);
       renderCurrent(page);
       renderPlans(page);
@@ -198,10 +225,11 @@
 
   // ---------- actions ----------
   root.addEventListener("click", async (ev) => {
-    const btn = ev.target.closest("[data-buy], [data-cancel], [data-resume]");
+    const btn = ev.target.closest("[data-buy], [data-card], [data-cancel], [data-resume]");
     if (!btn) return;
     showError("");
     if (btn.dataset.buy) { openConfirm(btn.dataset.buy); return; }
+    if (btn.hasAttribute("data-card")) { openCardChange(); return; }
     btn.disabled = true;
     try {
       if (btn.hasAttribute("data-cancel")) {

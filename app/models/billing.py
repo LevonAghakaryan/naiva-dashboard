@@ -11,7 +11,7 @@ from app.models.types import BigIntFK, BigIntPK, TinyUInt
 from core.database import Base
 
 SUBSCRIPTION_STATUSES = ("active", "past_due", "canceled", "expired")
-PAYMENT_KINDS = ("initial", "renewal")
+PAYMENT_KINDS = ("initial", "renewal", "card_change")
 PAYMENT_STATUSES = ("pending", "paid", "failed", "canceled", "refunded")
 
 

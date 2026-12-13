@@ -212,13 +212,15 @@ def billing_mode() -> str | None:
     return "test" if "servicestest" in settings.ameria_url else "live"
 
 
-def billing_service_for(db: Session, provider: PaymentProvider | None) -> BillingService:
-    """Also used by the billing worker and scripts/billing_tick.py."""
+def billing_service_for(db: Session, provider: PaymentProvider | None, mailer=email_sender.send) -> BillingService:
+    """Also used by the billing worker and scripts/billing_tick.py (they send emails directly)."""
     return BillingService(BillingRepository(db), provider, public_base_url=settings.public_base_url,
                           order_id_start=settings.ameria_order_id_start, retry_days=settings.billing_retry_days,
-                          max_attempts=settings.billing_max_attempts, mode=billing_mode())
+                          max_attempts=settings.billing_max_attempts, reminder_days=settings.billing_reminder_days,
+                          card_check_amount=settings.billing_card_check_amount, mode=billing_mode(), mailer=mailer)
 
 
-def get_billing_service(db: Session = Depends(get_db),
+def get_billing_service(background: BackgroundTasks, db: Session = Depends(get_db),
                         provider: PaymentProvider | None = Depends(get_payment_provider)) -> BillingService:
-    return billing_service_for(db, provider)
+    # requests send emails after the response, like the auth emails
+    return billing_service_for(db, provider, mailer=lambda mail: background.add_task(email_sender.send, mail))

@@ -112,6 +112,22 @@ class Settings(BaseSettings):
     billing_worker: bool = True  # background thread: monthly charges, unfinished payments, cancellations
     billing_worker_interval: int = 300  # seconds between rounds
 
+    billing_reminder_days: int = 3  # email this many days before a monthly charge
+    billing_card_check_amount: int = 10  # AMD charged (and refunded at once) to save a new card
+
+    # Who runs the site: shown on /about, /contacts, /terms … (the bank requires it, terms 4.10).
+    # The defaults are PLACEHOLDERS: replace them in .env before going live.
+    company_name: str = "ԱՁ Անուն Ազգանուն"
+    company_tax_id: str = "00000000"
+    company_address: str = "ՀՀ, ք. Երևան, Օրինակ փողոց 1"
+    company_phone: str = "+374 00 000 000"
+    company_email: str = "support@example.com"
+    company_hours: str = "Երկ–Ուրբ, 10:00–19:00"
+
+    @property
+    def company_placeholder(self) -> bool:
+        return self.company_tax_id.strip() in ("", "00000000") or self.company_email.endswith("@example.com")
+
     @property
     def ameria_url(self) -> str:
         if self.ameria_base_url.strip():

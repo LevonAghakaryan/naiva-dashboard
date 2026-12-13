@@ -87,9 +87,16 @@ Token-ները մեկանգամյա են, բազայում պահվում է մ�
 ```
 GET  /api/billing/page                     փաթեթներ, բաժանորդագրություն, պատմություն
 POST /api/billing/checkout   {plan_code}   → {redirect_url}
+POST /api/billing/card       {accept_recurring}  → {redirect_url}   «Փոխել քարտը»
 POST /api/billing/cancel | /resume
 POST /api/billing/payments/{id}/refund     միայն admin
 ```
+
+**Փոխել քարտը**. բանկի էջում գանձվում է `BILLING_CARD_CHECK_AMOUNT` (10 ֏, `payments.kind='card_change'`), նոր քարտը պահվում է նոր `CardHolderID`-ով, գումարը անմիջապես վերադարձվում է, հին binding-ը անջատվում է։ Փաթեթն ու ամսաթվերը չեն փոխվում. եթե բաժանորդագրությունը `past_due` էր, worker-ը հաջորդ շրջանում փորձում է նոր քարտը։
+
+**Նամակներ** (`app/services/billing_emails.py`, ուղարկվում են միայն commit-ից հետո). անդորրագիր (առաջին և ամսական վճարում), հիշեցում գանձումից `BILLING_REMINDER_DAYS` օր առաջ (մեկ անգամ ամեն ժամանակահատվածի համար), չանցած գանձում, չեղարկման հաստատում, քարտի փոփոխություն։
+
+**Իրավական էջեր** (բանկի պայմաններ, կետ 4.10). `/about`, `/contacts`, `/terms`, `/refund`, `/privacy`, `/payment-security` (`templates/legal/`), հղումները և Visa/MasterCard/ArCa լոգոները՝ landing-ի, մուտքի էջի և dashboard-ի ներքևում (`templates/partials/legal.html`)։ Ընկերության տվյալները՝ `.env`-ի `COMPANY_*`. քանի դեռ օրինակային են, էջերում դեղին նշում է երևում։ `static/img/cards/*.svg`-ը ժամանակավոր են. փոխարինել բանկից ստացված պաշտոնական գունավոր լոգոներով։
 
 **Լոկալ, առանց բանկի** (`AMERIA_FAKE=true`). կեղծ Ameria-ն նույն API-ով աշխատում է հենց հավելվածում (`/dev/ameria`, `app/routers/fake_ameria.py`)։ Քարտի էջում կոճակներ են՝ հաջող, գումարը բավարար չէ, 3-D Secure-ի սխալ, չեղարկում, ինչպես նաև ընտրություն, թե արդյոք ապագա ամսական գանձումները կհաջողվեն։ Վիճակը պահվում է `data/fake_ameria.json`-ում (ջնջել՝ սկսելու համար զրոյից)։ Ամսական գանձումը փորձելու համար, առանց մեկ ամիս սպասելու (`run.py`-ը պետք է աշխատի).
 ```
@@ -98,7 +105,7 @@ POST /api/billing/payments/{id}/refund     միայն admin
 
 **Բանկի test-ին միանալը**. `AMERIA_FAKE=false`, `AMERIA_BASE_URL=https://servicestest.ameriabank.am/VPOS`, `AMERIA_CLIENT_ID/USERNAME/PASSWORD`՝ բանկի vPOS թիմից (`AMERIA_ORDER_ID_START`, եթե տան OrderID-ների միջակայք)։ Live՝ `https://services.ameriabank.am/VPOS` + live տվյալներ + `PUBLIC_BASE_URL=https://ձեր-domain`։ Ameria-ի դաշտերը վերցված են հրապարակային մեթոդների ցանկից և բաց SDK-ներից, դեռ չեն ստուգվել բանկի հետ. առաջին test-ի ժամանակ ստուգել `ameria.py`-ը։
 
-**Բազա**. `.venv\Scripts\python.exe scripts\dev\migrate.py db/migrations/2026-12-11_billing.sql`, հետո `2026-12-11_billing_consent.sql`։ Թեստերը՝ `tests/test_billing.py`։
+**Բազա**. `.venv\Scripts\python.exe scripts\dev\migrate.py db/migrations/2026-12-11_billing.sql`, հետո `2026-12-11_billing_consent.sql` և `2026-12-13_billing_card_change.sql`։ Թեստերը՝ `tests/test_billing.py`։
 
 ## Կառուցվածք
 

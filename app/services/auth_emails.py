@@ -12,7 +12,7 @@ _env = Environment(loader=FileSystemLoader(BASE_DIR / "templates" / "emails"), a
 def _mail(to: str, *, subject: str, preheader: str, title: str, intro: str, button: str, url: str,
           note: str) -> Mail:
     ctx = dict(app_name=settings.app_name, subject=subject, preheader=preheader, title=title, intro=intro,
-               button=button, url=url, note=note)
+               button=button, url=url, note=note, show_link=True)
     html = _env.get_template("base.html").render(**ctx)
     text = f"{title}\n\n{intro}\n\n{button}: {url}\n\n{note}\n\n— {settings.app_name}"
     return Mail(to=to, subject=subject, text=text, html=html)

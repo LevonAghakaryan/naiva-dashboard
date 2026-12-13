@@ -1,0 +1,50 @@
+{# Public info pages the bank requires (Ameriabank internet acquiring terms 4.10). No login needed.
+   Company details come from .env (COMPANY_*); while they are placeholders a yellow note says so. #}
+{% import "partials/legal.html" as legal %}
+<!doctype html>
+<html lang="hy">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · {{ app_name }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Armenian:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="{{ asset('js/theme.js') }}"></script>
+  <link rel="stylesheet" href="{{ asset('css/theme.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/main.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/legal.css') }}">
+</head>
+<body class="lg-body">
+<header class="lg-top">
+  <div class="lg-in lg-top-in">
+    <a class="logo" href="/">
+      <span class="logo-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg></span>
+      <span class="logo-text">{{ app_name }}</span>
+    </a>
+    <a class="btn" href="{{ '/home' if current_user else '/login' }}">{{ 'Վահանակ' if current_user else 'Մուտք' }}</a>
+  </div>
+</header>
+
+<main class="lg-in lg-main">
+  {% if c.placeholder %}
+  <div class="lg-placeholder" role="note">Ընկերության տվյալները (անուն, ՀՎՀՀ, հասցե, հեռախոս, email) <b>ժամանակավոր են</b> և կփոխարինվեն իրականով։</div>
+  {% endif %}
+  <article class="card lg-doc">
+    <h1>{% block heading %}{% endblock %}</h1>
+    {% block content %}{% endblock %}
+    <p class="lg-updated">Վերջին թարմացում՝ {{ updated }}</p>
+  </article>
+</main>
+
+<footer class="lg-foot">
+  <div class="lg-in lg-foot-in">
+    {{ legal.links() }}
+    <div class="lg-foot-row">
+      <span>© {{ year }} {{ c.name }} · {{ app_name }}</span>
+      {{ legal.cards() }}
+    </div>
+  </div>
+</footer>
+</body>
+</html>

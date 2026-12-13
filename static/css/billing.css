@@ -20,6 +20,8 @@
 .bl-current-name { font-size: 20px; font-weight: 800; }
 .bl-current-line { color: var(--muted); font-size: 14px; line-height: 1.5; }
 .bl-current-line strong { color: var(--text); }
+.bl-current-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.bl-current-actions:empty { display: none; }
 .bl-status { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; margin-left: 8px; vertical-align: middle; }
 .bl-status.is-active { color: var(--up); background: var(--up-bg); }
 .bl-status.is-warn { color: var(--amber-text); background: var(--amber-bg); }
@@ -32,6 +34,11 @@
 .bl-plan.is-current { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow); }
 .bl-plan-name { font-weight: 700; font-size: 16px; }
 .bl-plan-price { font-size: 28px; font-weight: 800; letter-spacing: -.5px; }
+.bl-features { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px;
+  font-size: 13.5px; color: var(--muted); line-height: 1.4; flex: 1; }
+.bl-features li { position: relative; padding-left: 20px; }
+.bl-features li::before { content: "✓"; position: absolute; left: 0; color: var(--accent, #6d5efc); font-weight: 700; }
+.bl-terms a, .bl-dialog a { color: inherit; text-decoration: underline; }
 .bl-plan-price small { font-size: 14px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
 .bl-plan .btn { margin-top: auto; justify-content: center; }
 .bl-plan-tag {

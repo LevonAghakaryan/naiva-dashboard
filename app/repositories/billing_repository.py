@@ -37,6 +37,15 @@ class BillingRepository:
             (Subscription.next_retry_at.is_(None)) | (Subscription.next_retry_at <= now),
         ).order_by(Subscription.id)))
 
+    def upcoming_renewals(self, now: datetime, until: datetime) -> list[Subscription]:
+        """Active, will be charged automatically within (now, until]: for the reminder email."""
+        return list(self.db.scalars(select(Subscription).where(
+            Subscription.status == "active",
+            Subscription.cancel_at_period_end.is_(False),
+            Subscription.current_period_end > now,
+            Subscription.current_period_end <= until,
+        ).order_by(Subscription.id)))
+
     def ended_cancellations(self, now: datetime) -> list[Subscription]:
         return list(self.db.scalars(select(Subscription).where(
             Subscription.status.in_(("active", "past_due")),
@@ -58,7 +67,8 @@ class BillingRepository:
 
     def pending_initial_payments(self, created_before: datetime) -> list[Payment]:
         return list(self.db.scalars(select(Payment).where(
-            Payment.status == "pending", Payment.kind == "initial", Payment.created_at <= created_before,
+            Payment.status == "pending", Payment.kind.in_(("initial", "card_change")),
+            Payment.created_at <= created_before,
         ).order_by(Payment.id)))
 
     # ---------- events (idempotency) ----------

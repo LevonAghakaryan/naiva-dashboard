@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="{{ asset('css/theme.css') }}">
   <link rel="stylesheet" href="{{ asset('css/main.css') }}">
   <link rel="stylesheet" href="{{ asset('css/auth.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/legal.css') }}">
 </head>
 <body class="au-body" data-mode="{{ mode }}" data-next="{{ next_url }}">
 <header class="au-top">
@@ -244,6 +245,8 @@
     </div>
     {% endif %}
   </div>
+  {% import "partials/legal.html" as legal %}
+  <footer class="au-legal">{{ legal.links() }}{{ legal.cards() }}</footer>
 </main>
 
 <script src="{{ asset('js/auth.js') }}"></script>
