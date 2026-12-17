@@ -11,7 +11,8 @@ from fastapi.testclient import TestClient
 from app.dependencies import billing_service_for, get_db
 from app.integrations import email_sender
 from app.integrations.payments import AmeriaProvider, FAKE_CREDENTIALS, get_payment_provider
-from app.integrations.payments.base import PaymentDetails
+from app.integrations.payments import ameria
+from app.integrations.payments.base import PaymentDetails, PaymentOutcomeUnknown, PaymentProviderError
 from app.main import app
 from app.models import Payment, PaymentEvent, Plan, Subscription, User
 from app.routers import fake_ameria
@@ -37,7 +38,13 @@ def env(db, tmp_path, monkeypatch):
     db.commit()
 
     client = TestClient(app, follow_redirects=False)
-    provider = AmeriaProvider(BASE, *FAKE_CREDENTIALS, post=lambda url, body: client.post(url, json=body).json())
+
+    def post(url, body):
+        r = client.post(url, json=body)
+        if r.status_code >= 400:  # the same as ameria._urllib_post
+            raise PaymentOutcomeUnknown(f"bank answered HTTP {r.status_code}")
+        return r.json()
+    provider = AmeriaProvider(BASE, *FAKE_CREDENTIALS, post=post)
     app.dependency_overrides[get_db] = lambda: db
     app.dependency_overrides[get_payment_provider] = lambda: provider
     act_as(app, db, user)
@@ -181,7 +188,7 @@ def test_cancel_keeps_plan_until_period_end_then_resume(env):
     after = sub.current_period_end + timedelta(minutes=1)
     counts = env.service(lambda: after).tick()
     env.db.refresh(env.user)
-    assert counts == {"checked": 0, "renewed": 0, "renew_failed": 0, "ended": 1, "reminded": 0}
+    assert counts == {"checked": 0, "renewed": 0, "renew_failed": 0, "waiting": 0, "ended": 1, "reminded": 0}
     assert sub.status == "canceled" and env.user.plan == "free"
     assert env.db.query(Payment).filter_by(kind="renewal").count() == 0  # never charged again
 
@@ -254,6 +261,145 @@ def test_payments_survive_account_deletion(env):
     pay = env.db.query(Payment).one()
     assert pay.user_id is None and pay.user_email == "buyer@example.com" and pay.status == "paid"
     assert env.db.query(Subscription).count() == 0
+
+
+# ---------- monthly charge without a clear answer: never charge twice ----------
+def _charges(env):
+    """Monthly charges the (fake) bank really took."""
+    return [p for p in fake_ameria._load()["payments"].values() if p["binding"] and p["state"] == "payment_deposited"]
+
+
+def _due(env, renew="ok"):
+    _buy(env, "pro", renew=renew)
+    sub = env.db.query(Subscription).one()
+    return sub, sub.current_period_end, sub.current_period_end + timedelta(minutes=1)
+
+
+def _renewal(env):
+    return env.db.query(Payment).filter_by(kind="renewal").one()
+
+
+def _break(env, monkeypatch, *methods):
+    """These bank methods time out before reaching the bank."""
+    real = env.provider._post
+
+    def post(url, body):
+        if url.rsplit("/", 1)[1] in methods:
+            raise PaymentOutcomeUnknown("timeout")
+        return real(url, body)
+    monkeypatch.setattr(env.provider, "_post", post)
+
+
+def test_lost_answer_is_not_charged_twice(env):
+    sub, old_end, now = _due(env, renew="lost")
+    email_sender.outbox.clear()
+    assert env.service(lambda: now).tick()["waiting"] == 1
+    assert _renewal(env).status == "pending" and sub.status == "active" and sub.failed_attempts == 0
+    assert _subjects() == []  # no «payment failed» email for a charge that went through
+
+    counts = env.service(lambda: now + timedelta(minutes=5)).tick()
+    assert counts["renewed"] == 1 and counts["waiting"] == 0
+    assert _renewal(env).status == "paid" and sub.current_period_start == old_end and sub.current_period_end > now
+    assert len(_charges(env)) == 1 and len(_subjects()) == 1  # one charge, one receipt
+
+
+def test_no_new_charge_while_bank_is_silent(env, monkeypatch):
+    sub, _, now = _due(env, renew="lost")
+    env.service(lambda: now).tick()
+    _break(env, monkeypatch, "GetPaymentId")
+    for days in (0, 1, 2, 10):
+        counts = env.service(lambda: now + timedelta(days=days, minutes=5)).tick()
+        assert counts["waiting"] == 1 and counts["renewed"] == counts["renew_failed"] == 0
+    assert len(_charges(env)) == 1 and _renewal(env).status == "pending"
+    assert env.db.query(PaymentEvent).filter_by(type="renewal_stuck").count() == 1
+
+
+def test_request_that_never_reached_the_bank_is_retried(env, monkeypatch):
+    sub, _, now = _due(env)
+    with monkeypatch.context() as m:
+        _break(env, m, "MakeBindingPayment")
+        assert env.service(lambda: now).tick()["waiting"] == 1
+    assert env.service(lambda: now + timedelta(minutes=5)).tick()["renew_failed"] == 1
+    assert _renewal(env).status == "failed" and sub.status == "past_due" and _charges(env) == []
+    assert env.service(lambda: sub.next_retry_at + timedelta(minutes=1)).tick()["renewed"] == 1
+    assert sub.status == "active" and len(_charges(env)) == 1
+
+
+def test_wrong_credentials_do_not_mean_not_charged(env, monkeypatch):
+    sub, _, now = _due(env, renew="lost")
+    env.service(lambda: now).tick()
+    monkeypatch.setattr(env.provider, "password", "wrong")
+    with pytest.raises(PaymentProviderError):
+        env.provider.find_payment_id(_renewal(env).provider_order_id)
+    assert env.service(lambda: now + timedelta(days=2)).tick()["waiting"] == 1
+    assert _renewal(env).status == "pending" and len(_charges(env)) == 1
+
+
+def test_details_lost_after_charge_keeps_bank_id(env, monkeypatch):
+    sub, _, now = _due(env)
+    with monkeypatch.context() as m:
+        _break(env, m, "GetPaymentDetails")
+        assert env.service(lambda: now).tick()["waiting"] == 1
+    assert _renewal(env).provider_payment_id
+    assert env.service(lambda: now + timedelta(minutes=5)).tick()["renewed"] == 1
+    assert len(_charges(env)) == 1
+
+
+def test_renewal_with_wrong_amount_is_not_charged_again(env, monkeypatch):
+    sub, _, now = _due(env)
+    real = env.provider.get_payment_details
+    monkeypatch.setattr(env.provider, "get_payment_details",
+                        lambda pid: PaymentDetails(**{**real(pid).__dict__, "amount": Decimal(1)}))
+    for days in (0, 1, 2):
+        assert env.service(lambda: now + timedelta(days=days)).tick()["waiting"] == 1
+    assert len(_charges(env)) == 1
+
+
+def test_renewal_bank_never_finished_fails_after_a_day(env, monkeypatch):
+    sub, _, now = _due(env)
+    real = env.provider.get_payment_details
+    monkeypatch.setattr(env.provider, "get_payment_details",
+                        lambda pid: PaymentDetails(**{**real(pid).__dict__, "status": "pending"}))
+    assert env.service(lambda: now).tick()["waiting"] == 1
+    _renewal(env).created_at = now  # the DB clock is the real one, the test's is a month ahead
+    env.db.commit()
+    assert env.service(lambda: now + timedelta(hours=23)).tick()["waiting"] == 1
+    assert sub.status == "active"
+    assert env.service(lambda: now + timedelta(hours=25)).tick()["renew_failed"] == 1
+    assert sub.status == "past_due"
+
+
+def test_cancel_while_outcome_unknown_gives_paid_month_and_stops(env):
+    sub, _, now = _due(env, renew="lost")
+    env.service(lambda: now).tick()
+    sub.status = "past_due"  # cancelling an unpaid month ends the plan at once
+    env.db.commit()
+    assert env.client.post("/api/billing/cancel").status_code == 204
+    assert sub.status == "canceled"
+    assert env.service(lambda: now + timedelta(minutes=5)).tick()["renewed"] == 1
+    env.db.refresh(env.user)
+    assert env.user.plan == "pro" and sub.cancel_at_period_end
+    env.service(lambda: sub.current_period_end + timedelta(minutes=1)).tick()
+    env.db.refresh(env.user)
+    assert env.user.plan == "free" and len(_charges(env)) == 1
+
+
+def test_return_page_does_not_settle_a_renewal(env):
+    _, _, now = _due(env, renew="lost")
+    env.service(lambda: now).tick()
+    pay = _renewal(env)
+    r = env.client.get(f"/billing/return?orderID={pay.provider_order_id}")
+    assert r.headers["location"] == "/billing?result=pending" and pay.status == "pending"
+
+
+def test_broken_connection_is_outcome_unknown(monkeypatch):
+    import http.client
+    for exc in (TimeoutError(), ConnectionResetError(), http.client.RemoteDisconnected("x")):
+        def boom(*a, _exc=exc, **k):
+            raise _exc
+        monkeypatch.setattr(ameria.urllib.request, "urlopen", boom)
+        with pytest.raises(PaymentOutcomeUnknown):
+            ameria._urllib_post("https://bank.invalid/x", {})
 
 
 # ---------- emails ----------

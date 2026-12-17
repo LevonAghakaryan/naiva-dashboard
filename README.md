@@ -84,6 +84,8 @@ Token-ները մեկանգամյա են, բազայում պահվում է մ�
 
 **Ֆոնային worker** (`BILLING_WORKER`, 5 րոպեն մեկ, `app/services/billing_worker.py`). անավարտ վճարումները ստուգում է բանկում (1 ժամից հետո՝ չեղարկված), ամսական գանձում է պահված քարտից (`MakeBindingPayment`), չանցնելու դեպքում՝ `past_due`, կրկին փորձ `BILLING_RETRY_DAYS`-ից հետո, `BILLING_MAX_ATTEMPTS` ձախողումից հետո՝ Free։ Չեղարկելուց հետո փաթեթն աշխատում է մինչև ժամկետի ավարտը, գանձում այլևս չկա։ Ամեն քայլ անցնում է `payment_events`-ի եզակի բանալիով, ուստի կրկնակի ակտիվացում կամ կրկնակի գանձում չի լինի։
 
+**Ամսական գանձում առանց հստակ պատասխանի** (կապը կտրվեց, HTTP 5xx). վճարումը մնում է `pending`, և նոր գանձում չի արվում, մինչև բանկը չասի, թե ինչ եղավ առաջինի հետ. worker-ը հարցնում է `GetPaymentId` (OrderID-ով) → `GetPaymentDetails` (`_resolve_renewal`)։ Վճարված է → փաթեթը երկարում է, մերժված է կամ այդպիսի պատվեր չկա → սովորական կրկին փորձ, անհասկանալի է → սպասում ենք (1 օր հետո log-ում ERROR, ստուգել ձեռքով)։ Բանկի test-ի ժամանակ լրացնել `ORDER_NOT_FOUND_CODES`-ը (`ameria.py`)՝ «պատվերը չկա» կոդով. մինչ այդ նման պատասխանը համարվում է անհասկանալի։
+
 ```
 GET  /api/billing/page                     փաթեթներ, բաժանորդագրություն, պատմություն
 POST /api/billing/checkout   {plan_code}   → {redirect_url}
@@ -98,12 +100,12 @@ POST /api/billing/payments/{id}/refund     միայն admin
 
 **Իրավական էջեր** (բանկի պայմաններ, կետ 4.10). `/about`, `/contacts`, `/terms`, `/refund`, `/privacy`, `/payment-security` (`templates/legal/`), հղումները և Visa/MasterCard/ArCa լոգոները՝ landing-ի, մուտքի էջի և dashboard-ի ներքևում (`templates/partials/legal.html`)։ Ընկերության տվյալները՝ `.env`-ի `COMPANY_*`. քանի դեռ օրինակային են, էջերում դեղին նշում է երևում։ `static/img/cards/*.svg`-ը ժամանակավոր են. փոխարինել բանկից ստացված պաշտոնական գունավոր լոգոներով։
 
-**Լոկալ, առանց բանկի** (`AMERIA_FAKE=true`). կեղծ Ameria-ն նույն API-ով աշխատում է հենց հավելվածում (`/dev/ameria`, `app/routers/fake_ameria.py`)։ Քարտի էջում կոճակներ են՝ հաջող, գումարը բավարար չէ, 3-D Secure-ի սխալ, չեղարկում, ինչպես նաև ընտրություն, թե արդյոք ապագա ամսական գանձումները կհաջողվեն։ Վիճակը պահվում է `data/fake_ameria.json`-ում (ջնջել՝ սկսելու համար զրոյից)։ Ամսական գանձումը փորձելու համար, առանց մեկ ամիս սպասելու (`run.py`-ը պետք է աշխատի).
+**Լոկալ, առանց բանկի** (`AMERIA_FAKE=true`). կեղծ Ameria-ն նույն API-ով աշխատում է հենց հավելվածում (`/dev/ameria`, `app/routers/fake_ameria.py`)։ Քարտի էջում կոճակներ են՝ հաջող, գումարը բավարար չէ, 3-D Secure-ի սխալ, չեղարկում, ինչպես նաև ընտրություն, թե ինչ կլինի ապագա ամսական գանձումների հետ (կհաջողվեն, կմերժվեն, կգանձվեն, բայց կապը կկտրվի)։ Վիճակը պահվում է `data/fake_ameria.json`-ում (ջնջել՝ սկսելու համար զրոյից)։ Ամսական գանձումը փորձելու համար, առանց մեկ ամիս սպասելու (`run.py`-ը պետք է աշխատի).
 ```
 .venv\Scripts\python.exe scripts\billing_tick.py --end-period you@example.com
 ```
 
-**Բանկի test-ին միանալը**. `AMERIA_FAKE=false`, `AMERIA_BASE_URL=https://servicestest.ameriabank.am/VPOS`, `AMERIA_CLIENT_ID/USERNAME/PASSWORD`՝ բանկի vPOS թիմից (`AMERIA_ORDER_ID_START`, եթե տան OrderID-ների միջակայք)։ Live՝ `https://services.ameriabank.am/VPOS` + live տվյալներ + `PUBLIC_BASE_URL=https://ձեր-domain`։ Ameria-ի դաշտերը վերցված են հրապարակային մեթոդների ցանկից և բաց SDK-ներից, դեռ չեն ստուգվել բանկի հետ. առաջին test-ի ժամանակ ստուգել `ameria.py`-ը։
+**Բանկի test-ին միանալը**. `AMERIA_FAKE=false`, `AMERIA_BASE_URL=https://servicestest.ameriabank.am/VPOS`, `AMERIA_CLIENT_ID/USERNAME/PASSWORD`՝ բանկի vPOS թիմից (`AMERIA_ORDER_ID_START`, եթե տան OrderID-ների միջակայք)։ Live՝ `https://services.ameriabank.am/VPOS` + live տվյալներ + `PUBLIC_BASE_URL=https://ձեր-domain`։ Ameria-ի դաշտերը և PaymentType 6-ը համեմատված են բանկի հրապարակային էջի հետ (`/VPOS/help`, 17.12.2026), պատասխանի կոդերը դեռ չեն ստուգվել։ Բանկին հարցնել՝ արդյոք `MakeBindingPayment`-ը պահանջում է 3-D Secure (պատասխանում կան `AcsUrl`/`PaReq`). առաջին test-ի ժամանակ ստուգել `ameria.py`-ը։
 
 **Բազա**. `.venv\Scripts\python.exe scripts\dev\migrate.py db/migrations/2026-12-11_billing.sql`, հետո `2026-12-11_billing_consent.sql` և `2026-12-13_billing_card_change.sql`։ Թեստերը՝ `tests/test_billing.py`։
 

@@ -1,9 +1,10 @@
 """Ameriabank vPOS (REST API v3.x) client.
 
-The method list is public (https://servicestest.ameriabank.am/VPOS/help); the field names and codes
-below follow it and the open-source SDKs built on it. Not verified against the bank yet: when the
-bank's test credentials arrive, check InitPayment / GetPaymentDetails / MakeBindingPayment answers
-here first (only this file should need changes).
+The methods, field names and PaymentType values are public (https://servicestest.ameriabank.am/VPOS/help,
+compared 2026-12-17). The response codes are not listed there and no real answer was seen yet: when the
+bank's test credentials arrive, check InitPayment / GetPaymentDetails / MakeBindingPayment / GetPaymentId
+answers here first (only this file should need changes). To ask the bank: MakeBindingPayment's answer has
+AcsUrl / PaReq / TermUrl fields, so a monthly charge might need 3-D Secure from the cardholder.
 
 Flow: InitPayment → user pays on {base}/Payments/Pay?id=… → the bank sends the browser to BackURL
 (?orderID=&resposneCode=&paymentID=&opaque= — "resposne" is the bank's spelling) → we ask
@@ -12,6 +13,7 @@ Monthly charges: MakeBindingPayment with the CardHolderID given at the first pay
 """
 from __future__ import annotations
 
+import http.client
 import json
 import logging
 import urllib.error
@@ -20,13 +22,20 @@ from collections.abc import Callable
 from decimal import Decimal, InvalidOperation
 from urllib.parse import urlencode
 
-from app.integrations.payments.base import InitResult, PaymentDetails, PaymentProviderError, PaymentStatus
+from app.integrations.payments.base import (
+    InitResult, PaymentDetails, PaymentOutcomeUnknown, PaymentProviderError, PaymentStatus,
+)
 
 log = logging.getLogger(__name__)
 
 CURRENCY_CODES = {"AMD": "051", "USD": "840", "EUR": "978", "RUB": "643"}
 CURRENCY_LETTERS = {v: k for k, v in CURRENCY_CODES.items()}
-BINDING_PAYMENT_TYPE = 6  # «binding» payments: card saved at the bank under CardHolderID
+BINDING_PAYMENT_TYPE = 6  # BindingMainRest: card saved at the bank under CardHolderID
+
+# GetPaymentId codes that mean «no such order». Not published by the bank: fill in from its test answers.
+# Until then such an answer counts as «unknown» and the charge is not repeated (wrong credentials also
+# come back as HTTP 200 without a PaymentId, so a missing id alone proves nothing).
+ORDER_NOT_FOUND_CODES: frozenset[str] = frozenset()
 
 # PaymentState strings first, OrderStatus numbers as the fallback.
 _STATES: dict[str, PaymentStatus] = {
@@ -48,9 +57,9 @@ def _urllib_post(url: str, body: dict, timeout: float = 30) -> dict:
         with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 (fixed https/http base url)
             return json.loads(resp.read().decode() or "{}")
     except urllib.error.HTTPError as exc:
-        raise PaymentProviderError(f"bank answered HTTP {exc.code}") from None
-    except (urllib.error.URLError, TimeoutError, ValueError) as exc:
-        raise PaymentProviderError(f"bank unreachable: {exc.__class__.__name__}") from None
+        raise PaymentOutcomeUnknown(f"bank answered HTTP {exc.code}") from None
+    except (OSError, http.client.HTTPException, ValueError) as exc:  # URLError and timeouts are OSErrors
+        raise PaymentOutcomeUnknown(f"bank unreachable: {exc.__class__.__name__}") from None
 
 
 def _decimal(value) -> Decimal:
@@ -75,7 +84,7 @@ class AmeriaProvider:
         data = self._post(f"{self.base_url}/api/VPOS/{method}", {"Username": self.username, "Password": self.password,
                                                                   **body})
         if not isinstance(data, dict):
-            raise PaymentProviderError(f"{method}: unexpected answer")
+            raise PaymentOutcomeUnknown(f"{method}: unexpected answer")
         return data
 
     def _with_client(self, body: dict) -> dict:
@@ -105,6 +114,15 @@ class AmeriaProvider:
         data = self._call("GetPaymentDetails", {"PaymentID": payment_id})
         return self._details(payment_id, data)
 
+    def find_payment_id(self, order_id: int) -> str | None:
+        data = self._call("GetPaymentId", self._with_client({"OrderID": order_id}))
+        payment_id = data.get("PaymentId") or data.get("PaymentID")
+        if payment_id:
+            return str(payment_id)
+        if self._ok(data) or str(data.get("ResponseCode", "")).strip() in ORDER_NOT_FOUND_CODES:
+            return None
+        raise PaymentProviderError(f"GetPaymentId: {data.get('ResponseMessage') or data.get('ResponseCode')}")
+
     def confirm_payment(self, payment_id: str, amount: Decimal) -> None:
         data = self._call("ConfirmPayment", {"PaymentID": payment_id, "Amount": float(amount)})
         if not self._ok(data):
@@ -119,8 +137,14 @@ class AmeriaProvider:
         }))
         payment_id = data.get("PaymentID")
         if payment_id:  # the details call is the source of truth (status, amount, card)
-            return self.get_payment_details(str(payment_id))
-        raise PaymentProviderError(f"MakeBindingPayment: {data.get('ResponseMessage') or data.get('ResponseCode')}")
+            try:
+                return self.get_payment_details(str(payment_id))
+            except PaymentProviderError as exc:  # charged or not? we only know the payment exists
+                raise PaymentOutcomeUnknown(str(exc), payment_id=str(payment_id)) from None
+        message = f"MakeBindingPayment: {data.get('ResponseMessage') or data.get('ResponseCode')}"
+        if self._ok(data) or not str(data.get("ResponseCode") or "").strip():
+            raise PaymentOutcomeUnknown(message)  # «success» without an id, or no code at all
+        raise PaymentProviderError(message)
 
     def refund(self, payment_id: str, amount: Decimal) -> None:
         data = self._call("RefundPayment", {"PaymentID": payment_id, "Amount": float(amount)})
@@ -137,7 +161,10 @@ class AmeriaProvider:
     @staticmethod
     def _details(payment_id: str, data: dict) -> PaymentDetails:
         state = str(data.get("PaymentState") or "").strip().lower()
-        status = _STATES.get(state) or _ORDER_STATUSES.get(str(data.get("OrderStatus", "")).strip(), "pending")
+        status = _STATES.get(state) or _ORDER_STATUSES.get(str(data.get("OrderStatus", "")).strip())
+        if status is None:  # an error answer or a state we don't know: not the same as «not paid yet»
+            raise PaymentOutcomeUnknown(f"GetPaymentDetails: no known state, code {data.get('ResponseCode')}",
+                                        payment_id=str(payment_id))
         order_id = data.get("OrderID")
         try:
             order_id = int(order_id) if order_id not in (None, "") else None

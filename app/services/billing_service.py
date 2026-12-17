@@ -6,7 +6,9 @@ Rules that keep money safe:
 - a payment counts as paid only after we asked the bank ourselves (GetPaymentDetails) and its order id,
   amount and currency match ours — the browser's return URL proves nothing;
 - every step that changes access goes through a unique payment_events key, so a double click, the
-  return page and the background worker at the same time can't activate or charge twice.
+  return page and the background worker at the same time can't activate or charge twice;
+- a monthly charge with no clear answer (timeout) stays pending, and nothing new is charged until the
+  bank has told us what happened to it (_resolve_renewal).
 Emails (receipt, reminder before a charge, failed charge, cancellation, card change) are queued and sent
 only after the DB commit, so nobody gets a receipt for something that was rolled back.
 """
@@ -22,7 +24,9 @@ from decimal import Decimal
 from typing import Any
 
 from app.integrations.email_sender import Mail
-from app.integrations.payments.base import PaymentDetails, PaymentProvider, PaymentProviderError
+from app.integrations.payments.base import (
+    PaymentDetails, PaymentOutcomeUnknown, PaymentProvider, PaymentProviderError,
+)
 from app.models import Payment, Plan, Subscription, User
 from app.plan_features import features
 from app.repositories.billing_repository import BillingRepository
@@ -34,6 +38,7 @@ log = logging.getLogger(__name__)
 FREE = "free"
 PENDING_CHECK_AFTER = timedelta(minutes=2)  # the worker asks the bank about unfinished payments after this …
 PENDING_GIVE_UP_AFTER = timedelta(hours=1)  # … and calls them abandoned after this
+RENEWAL_GIVE_UP_AFTER = timedelta(hours=24)  # a monthly charge the bank still calls «started» after this = not charged
 
 
 class BillingInvalid(Exception):
@@ -238,8 +243,8 @@ class BillingService:
 
     def sync_payment(self, payment: Payment) -> str:
         """Ask the bank about a pending payment and apply the answer. Returns the payment's status."""
-        if payment.status != "pending" or not payment.provider_payment_id:
-            return payment.status
+        if payment.status != "pending" or not payment.provider_payment_id or payment.kind == "renewal":
+            return payment.status  # monthly charges are settled only by the worker (_resolve_renewal)
         provider = self._provider()
         details = provider.get_payment_details(payment.provider_payment_id)
         self._apply(payment, details)
@@ -250,11 +255,13 @@ class BillingService:
         provider = self._provider()
         if details.status in ("paid", "approved"):
             if not self._matches(payment, details):
-                log.error("payment %s: bank answer doesn't match (order %s, %s %s)", payment.id,
-                          details.order_id, details.amount, details.currency)
-                payment.status, payment.error = "failed", "Գումարը կամ պատվերը չի համընկնում"
-                self.repo.log_event(f"mismatch:{payment.id}", "mismatch", payment.id, {
-                    "order_id": details.order_id, "amount": str(details.amount), "currency": details.currency})
+                payment.error = "Գումարը կամ պատվերը չի համընկնում"
+                if payment.kind != "renewal":  # a renewal stays pending: money was taken, don't charge again
+                    payment.status = "failed"
+                if self.repo.claim_event(f"mismatch:{payment.id}", "mismatch", payment.id, {
+                        "order_id": details.order_id, "amount": str(details.amount), "currency": details.currency}):
+                    log.error("payment %s: bank answer doesn't match (order %s, %s %s)", payment.id,
+                              details.order_id, details.amount, details.currency)
                 return
             if details.status == "approved":  # two-stage terminal: the money is held, take it
                 provider.confirm_payment(details.payment_id, payment.amount)
@@ -305,7 +312,12 @@ class BillingService:
             payment.subscription_id = sub.id
             if old_card and old_card != sub.card_holder_id:
                 self._forget_card(old_card)
+        elif sub is None:  # the account was deleted while the answer was unknown
+            log.error("renewal payment %s was charged but has no subscription: refund it", payment.id)
+            return
         else:
+            if sub.status not in ("active", "past_due"):  # canceled meanwhile: give the paid month, then stop
+                sub.cancel_at_period_end = True
             start = sub.current_period_end
             if add_months(start, months) <= now:  # was off for a long time: don't sell days in the past
                 start = now
@@ -410,7 +422,8 @@ class BillingService:
     # ---------- background (billing worker / scripts/billing_tick.py) ----------
     def tick(self) -> dict:
         now = self._now()
-        counts = {"checked": 0, "renewed": 0, "renew_failed": 0, "ended": 0, "reminded": 0}
+        counts = {"checked": 0, "renewed": 0, "renew_failed": 0, "waiting": 0, "ended": 0, "reminded": 0}
+        outcome = {"paid": "renewed", "failed": "renew_failed", "waiting": "waiting"}
         if self.provider is None:
             return counts
 
@@ -426,6 +439,9 @@ class BillingService:
                 payment.status, payment.error = "canceled", "Վճարումը չավարտվեց"
                 self._commit()
 
+        for payment in self.repo.pending_renewals(now - PENDING_CHECK_AFTER):  # before any new charge
+            counts[outcome[self._resolve_renewal(payment)]] += 1
+
         for sub in self.repo.ended_cancellations(now):
             sub.status = "canceled"
             if (user := self.repo.user(sub.user_id)) is not None and user.plan == sub.plan_code:
@@ -440,11 +456,11 @@ class BillingService:
                 counts["reminded"] += 1
 
         for sub in self.repo.due_renewals(now):
+            if self.repo.has_pending_renewal(sub.id):
+                continue  # counted above (or just being charged by another process)
             result = self.renew(sub)
-            if result == "paid":
-                counts["renewed"] += 1
-            elif result == "failed":
-                counts["renew_failed"] += 1
+            if result in outcome:
+                counts[outcome[result]] += 1
         return counts
 
     def _remind(self, sub: Subscription) -> bool:
@@ -461,8 +477,10 @@ class BillingService:
         return True
 
     def renew(self, sub: Subscription) -> str:
-        """Monthly charge from the saved card. Returns paid / failed / skipped."""
+        """Monthly charge from the saved card. Returns paid / failed / waiting (outcome unknown) / skipped."""
         provider = self._provider()
+        if self.repo.has_pending_renewal(sub.id):
+            return "skipped"  # never a second charge while the first one's outcome is unknown
         now = self._now()
         plan = self.repo.plan(sub.plan_code)
         attempt = sub.failed_attempts + 1
@@ -490,18 +508,50 @@ class BillingService:
                                                     card_holder_id=sub.card_holder_id)
             payment.provider_payment_id = details.payment_id
             self._apply(payment, details)
+        except PaymentOutcomeUnknown as exc:  # maybe charged: stays pending, the worker asks the bank
+            log.warning("renewal payment %s: outcome unknown: %s", payment.id, exc)
+            payment.provider_payment_id = payment.provider_payment_id or exc.payment_id
         except PaymentProviderError as exc:
-            # TODO(bank docs): on a timeout the bank may still have charged; check by OrderID (GetPaymentId)
-            # before the retry once the real API is confirmed.
             log.warning("renewal of subscription %s failed: %s", sub.id, exc)
             payment.status, payment.error = "failed", str(exc)[:255]
+        return self._finish_renewal(payment, now)
 
+    def _resolve_renewal(self, payment: Payment) -> str:
+        """Ask the bank what happened to a monthly charge we got no clear answer for. Never charges.
+        Returns paid / failed / waiting (still unknown: ask again on the next round)."""
+        provider, now = self._provider(), self._now()
+        payment_id, overdue = payment.id, payment.created_at <= now - RENEWAL_GIVE_UP_AFTER
+        try:
+            if not payment.provider_payment_id:
+                payment.provider_payment_id = provider.find_payment_id(payment.provider_order_id)
+            if not payment.provider_payment_id:  # the request never reached the bank
+                payment.status, payment.error = "failed", "Կապը բանկի հետ ընդհատվեց, գումար չի գանձվել"
+            else:
+                details = provider.get_payment_details(payment.provider_payment_id)
+                self._apply(payment, details)
+                if details.status == "pending" and overdue:
+                    payment.status, payment.error = "failed", "Բանկը չհաստատեց"
+        except PaymentProviderError as exc:
+            log.warning("renewal payment %s: still unknown: %s", payment_id, exc)
+            self._rollback()
+        if payment.status == "pending" and overdue and self.repo.claim_event(
+                f"renewal_stuck:{payment_id}", "renewal_stuck", payment_id):
+            log.error("renewal payment %s: no clear answer from the bank for a day, check it by hand", payment_id)
+        return self._finish_renewal(payment, now)
+
+    def _finish_renewal(self, payment: Payment, now: datetime) -> str:
+        if payment.status == "pending":
+            self._commit()
+            return "waiting"
         if payment.status == "paid":
             self._commit()
             return "paid"
-        if payment.status == "pending":
-            payment.status, payment.error = "failed", payment.error or "Բանկը չհաստատեց"
-        self._renewal_failed(sub, now, plan)
+        sub = self.repo.subscription_for_user(payment.user_id)
+        # The user may have canceled or bought another plan while we were waiting: then nothing to retry.
+        if (sub is not None and sub.status in ("active", "past_due") and not sub.cancel_at_period_end
+                and sub.current_period_end <= now
+                and self.repo.claim_event(f"renewal_failed:{payment.id}", "renewal_failed", payment.id)):
+            self._renewal_failed(sub, now, self.repo.plan(payment.plan_code))
         self._commit()
         return "failed"
 

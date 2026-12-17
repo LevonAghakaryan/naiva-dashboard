@@ -6,7 +6,7 @@ inside this app (app/routers/fake_ameria.py), so the whole flow works locally wi
 from __future__ import annotations
 
 from app.integrations.payments.ameria import AmeriaProvider
-from app.integrations.payments.base import PaymentDetails, PaymentProvider, PaymentProviderError
+from app.integrations.payments.base import PaymentDetails, PaymentOutcomeUnknown, PaymentProvider, PaymentProviderError
 from core.config import settings
 
 FAKE_CREDENTIALS = ("fake-client", "fake-user", "fake-pass")
@@ -22,4 +22,5 @@ def get_payment_provider() -> PaymentProvider | None:
     return AmeriaProvider(settings.ameria_url, client_id, username, password, lang=settings.ameria_lang)
 
 
-__all__ = ["AmeriaProvider", "PaymentDetails", "PaymentProvider", "PaymentProviderError", "get_payment_provider"]
+__all__ = ["AmeriaProvider", "PaymentDetails", "PaymentOutcomeUnknown", "PaymentProvider", "PaymentProviderError",
+           "get_payment_provider"]

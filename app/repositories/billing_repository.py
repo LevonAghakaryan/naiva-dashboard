@@ -71,6 +71,17 @@ class BillingRepository:
             Payment.created_at <= created_before,
         ).order_by(Payment.id)))
 
+    def pending_renewals(self, created_before: datetime) -> list[Payment]:
+        """Monthly charges whose outcome we don't know yet."""
+        return list(self.db.scalars(select(Payment).where(
+            Payment.status == "pending", Payment.kind == "renewal", Payment.created_at <= created_before,
+        ).order_by(Payment.id)))
+
+    def has_pending_renewal(self, subscription_id: int) -> bool:
+        return self.db.scalar(select(Payment.id).where(
+            Payment.subscription_id == subscription_id, Payment.status == "pending", Payment.kind == "renewal",
+        ).limit(1)) is not None
+
     # ---------- events (idempotency) ----------
     def claim_event(self, key: str, type_: str, payment_id: int | None = None, payload: dict | None = None) -> bool:
         """Insert the event; False when the same key exists already (= this step was done before)."""

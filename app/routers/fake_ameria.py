@@ -116,6 +116,14 @@ def get_payment_details(body: dict = Body(...)):
     return _details(p) if p else _error("0104", "Payment not found")
 
 
+@router.post("/api/VPOS/GetPaymentId", dependencies=[Depends(_enabled)])
+def get_payment_id(body: dict = Body(...)):
+    if not _credentials_ok(body):
+        return {"PaymentId": None, **_error("20", "Incorrect Username and Password")}
+    # The real bank's answer for an unknown order is not documented; here: success without an id.
+    return {"PaymentId": _load()["orders"].get(str(body.get("OrderID"))), **_error("00", "OK")}
+
+
 @router.post("/api/VPOS/ConfirmPayment", dependencies=[Depends(_enabled)])
 def confirm_payment(body: dict = Body(...)):
     if not _credentials_ok(body):
@@ -148,6 +156,8 @@ def make_binding_payment(body: dict = Body(...)):
         else:
             p.update(state="payment_deposited", response_code="00")
         _save(state)
+    if binding.get("renew") == "lost":  # the money is taken, but the answer never arrives
+        raise HTTPException(504)
     return {"PaymentID": p["id"], "ResponseCode": p["response_code"], "ResponseMessage": p.get("message") or "OK",
             "Amount": p["amount"], "OrderID": p["order_id"], "CardNumber": p["card"]}
 
@@ -194,7 +204,8 @@ def pay_page(id: str, lang: str = "am"):  # noqa: A002 (the bank's parameter nam
         saved = """
         <label class="row">Ապագա ամսական գանձումները այս քարտից
           <select name="renew"><option value="ok">հաջող կլինեն</option>
-          <option value="fail">կմերժվեն (գումարը բավարար չէ)</option></select>
+          <option value="fail">կմերժվեն (գումարը բավարար չէ)</option>
+          <option value="lost">կգանձվեն, բայց կապը կկտրվի</option></select>
         </label>"""
     body = f"""
       <p class="muted">Թեստային վճարման էջ · իրական գումար չի գանձվում</p>
@@ -223,7 +234,7 @@ def pay_submit(id: str = Form(...), outcome: str = Form(...), renew: str = Form(
             p.update(state="payment_deposited", card=TEST_CARD)
             if p.get("card_holder_id"):
                 state["bindings"][p["card_holder_id"]] = {"card": TEST_CARD, "active": True,
-                                                          "renew": "fail" if renew == "fail" else "ok"}
+                                                          "renew": renew if renew in ("fail", "lost") else "ok"}
         else:
             p.update(state="payment_declined", message=message)
         _save(state)

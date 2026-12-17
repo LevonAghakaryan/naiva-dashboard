@@ -14,6 +14,15 @@ class PaymentProviderError(Exception):
     """The bank refused the request or could not be reached. The message never holds credentials."""
 
 
+class PaymentOutcomeUnknown(PaymentProviderError):
+    """No usable answer (timeout, broken connection, HTTP 5xx): the bank may or may not have done it.
+    Never repeat a charge after this before asking the bank what happened to the first one."""
+
+    def __init__(self, message: str, payment_id: str | None = None):
+        super().__init__(message)
+        self.payment_id = payment_id  # when the bank had already given its id
+
+
 @dataclass(frozen=True)
 class InitResult:
     payment_id: str  # the bank's id of this payment
@@ -39,6 +48,11 @@ class PaymentProvider(Protocol):
                      card_holder_id: str | None) -> InitResult: ...
 
     def get_payment_details(self, payment_id: str) -> PaymentDetails: ...
+
+    def find_payment_id(self, order_id: int) -> str | None:
+        """The bank's id of our order. None only when the bank clearly says it has no such order;
+        any doubtful answer raises PaymentProviderError."""
+        ...
 
     def confirm_payment(self, payment_id: str, amount: Decimal) -> None: ...
 
