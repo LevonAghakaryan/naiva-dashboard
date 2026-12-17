@@ -86,6 +86,12 @@ class CompetitorRepository:
             .order_by(CompetitorPost.posted_at.desc())
         ))
 
+    def post(self, user_id: int, post_id: int) -> CompetitorPost | None:
+        return self.db.scalar(
+            select(CompetitorPost).join(Competitor, Competitor.id == CompetitorPost.competitor_id)
+            .where(CompetitorPost.id == post_id, Competitor.user_id == user_id)
+        )
+
     def posts_by_media_id(self, competitor_id: int) -> dict[str, CompetitorPost]:
         return {p.ig_media_id: p for p in self.db.scalars(
             select(CompetitorPost).where(CompetitorPost.competitor_id == competitor_id))}

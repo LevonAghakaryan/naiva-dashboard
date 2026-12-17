@@ -13,6 +13,9 @@
     eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
     x: '<path d="M6 6l12 12M18 6 6 18"/>',
+    ok: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+    collab: '<circle cx="8" cy="8" r="3.5"/><path d="M2 20a6 6 0 0 1 12 0"/><path d="M18.5 7v6M15.5 10h6"/>',
+    warn: '<path d="M12 4 2.5 20h19z"/><path d="M12 10v4.5M12 17.2v.1"/>',
     chev: '<path d="m6 9 6 6 6-6"/>',
     left: '<path d="m15 6-6 6 6 6"/>',
     right: '<path d="m9 6 6 6-6 6"/>',
@@ -38,7 +41,8 @@
   const state = {
     days: 30, data: null,
     cmpMode: "g", vsH: null, gOpen: {}, gChart: {}, gAll: false, cmpHelp: false,
-    pType: "all", pSort: "likes", pPage: 0, pAcc: "all",
+    pType: "all", pSort: "likes", pPage: 0, pAcc: "all", pInfo: false, // pInfo: the red note about collab videos is open
+    collab: null, // open collab panel: { id, likes, comments, who (input text), err, busy }
     adding: false, addErr: "", addBusy: false,
   };
 
@@ -270,7 +274,7 @@
   // ---------- §3 posts ----------
   function sortedPosts() {
     let list = state.data.posts.filter((p) => (state.pType === "all" || p.type === state.pType)
-      && (state.pAcc === "all" || p.handle === state.pAcc));
+      && (state.pAcc === "all" || p.handle === state.pAcc || p.collab_with.includes(state.pAcc.toLowerCase())));
     const key = state.pSort;
     const val = (p) => (key === "recent" ? new Date(p.posted_at).getTime() : p[key]);
     list = [...list].sort((a, b) => {
@@ -281,6 +285,144 @@
       return y - x;
     });
     return list;
+  }
+
+  // Business Discovery returns a Collab post only for the account that published it.
+  function postInfo() {
+    const row = (icon, name, cls, val) => `<li><span>${svg(icon)}${name}</span><b class="${cls}">${val}</b></li>`;
+    const step = (n, title, demo, text) => `<li class="wn-step">
+        <div class="wn-demo" aria-hidden="true">${demo}</div>
+        <b><i>${n}</i>${title}</b><p>${text}</p></li>`;
+    return `<div class="wn" id="posts-info" role="region" aria-labelledby="wn-title">
+      <div>
+        <h3 id="wn-title">Ինչո՞ւ Collab video-ների թվերը կարող են սխալ երևալ</h3>
+        <p>Collab video-ն երկու կամ ավելի էջ են հրապարակում միասին։ Instagram-ում այն երևում է բոլորի մոտ, բայց Meta-ն մեզ տալիս է <b>միայն հեղինակի</b> տվյալները։</p>
+      </div>
+
+      <h4 class="wn-h bad">${svg("warn")}Խնդիրը</h4>
+      <div class="wn-flow">
+        <div class="wn-side good">
+          <span class="wn-who"><span class="wn-av">${svg("users")}</span><span><b>Հեղինակ</b><small>ով գցել է video-ն</small></span></span>
+          <span class="wn-st">${svg("ok")}Meta-ն տալիս է</span>
+          <ul>${row("eye", "Views", "y", "ճիշտ")}${row("heart", "Likes", "m", "ոչ լրիվ")}${row("comment", "Comments", "m", "ոչ լրիվ")}</ul>
+        </div>
+        <div class="wn-mid"><span class="wn-ln good"></span><span class="wn-vid">${svg("reels")}Collab video</span><span class="wn-ln bad"></span></div>
+        <div class="wn-side bad">
+          <span class="wn-who"><span class="wn-av">${svg("collab")}</span><span><b>Համահեղինակ</b><small>մեկը կամ մի քանիսը</small></span></span>
+          <span class="wn-st">${svg("x")}Meta-ն չի տալիս</span>
+          <ul>${row("eye", "Views", "n", "չկա")}${row("heart", "Likes", "n", "չկա")}${row("comment", "Comments", "n", "չկա")}</ul>
+        </div>
+      </div>
+      <p>Դրա համար հեղինակի likes-ն ու comments-ը կարող են պակաս լինել, իսկ համահեղինակի ընդհանուր թվերին այդ video-ի views-ը, likes-ը և comments-ը չեն գումարվում։</p>
+
+      <h4 class="wn-h good">${svg("ok")}Լուծումը՝ 3 քայլով</h4>
+      <ol class="wn-steps">
+        ${step(1, "Բացիր video-ն", `<span class="wn-ext">${svg("ext")}</span><span>Instagram</span>`, "Սեղմիր փոստի կողքի այս նշանը։ Instagram-ում կտեսնես իրական թվերը և թե ով է համահեղինակը։")}
+        ${step(2, "Սեղմիր «Collab?»", `<span class="cb-tag is-demo">${svg("collab")}Collab?</span>`, "Կոճակը փոստի տակ է։ Meta-ն չի ասում, թե որ video-ն է համատեղ, դրա համար նշում ես դու։")}
+        ${step(3, "Գրիր ճիշտ թվերը", `<span class="wn-in">${svg("heart")}201</span><span class="wn-in">${svg("comment")}39</span><span class="wn-in">@collaborator</span>`, "Լրացրու likes-ը, comments-ը, ավելացրու համահեղինակի էջը (կարող են լինել մի քանիսը) և պահպանիր։")}
+      </ol>
+      <p class="wn-res">${svg("ok")}<span><b>Պատրաստ է։</b> Ընդհանուր թվերը միանգամից կթարմանան։ Եթե համահեղինակը դու ես կամ քո մրցակիցների ցանկում է, video-ի views-ը, likes-ը և comments-ը կգումարվեն նաև նրա ընդհանուր թվերին։</span></p>
+    </div>`;
+  }
+
+  function collabTag(p) {
+    const open = state.collab && state.collab.id === p.id;
+    const attrs = `data-act="collab" data-id="${p.id}" data-fk="cb-${p.id}" aria-expanded="${!!open}" aria-controls="cb-${p.id}"`;
+    return p.is_collab
+      ? `<button type="button" class="cb-tag on" ${attrs} aria-label="Համատեղ փոստ${p.is_edited ? ", թվերը փոխված են ձեռքով" : ""}. բացել">${svg("collab")}Collab${p.is_edited ? `<i>· ձեռքով</i>` : ""}</button>`
+      : `<button type="button" class="cb-tag" ${attrs} aria-label="Նշել որպես համատեղ (Collab)">${svg("collab")}Collab?</button>`;
+  }
+
+  /** "@a, https://instagram.com/b/" → ["a", "b"] (the server validates them) */
+  const handles = (text) => [...new Set(text.split(/[\s,;]+/).map((h) => h.trim()).filter(Boolean)
+    .map((h) => ((h.match(/instagram\.com\/([A-Za-z0-9._]+)/) || [])[1] || h.replace(/^@/, "")).toLowerCase()))];
+
+  function collabPanel(p) {
+    const c = state.collab;
+    if (!c || c.id !== p.id) return "";
+    const what = p.type === "reels" ? "video-ն" : "փոստը";
+    const link = p.permalink ? `<a href="${esc(p.permalink)}" target="_blank" rel="noopener">Բացել Instagram-ում ${svg("ext")}</a>` : "";
+    const field = (k, name, icon, ig) => `<label class="cb-f"><span>${svg(icon)}${name}</span>
+        <input type="number" inputmode="numeric" min="0" step="1" data-cb="${k}" data-fk="cbf-${k}" value="${esc(c[k])}" placeholder="${ig == null ? "—" : ig}">
+        <small>Instagram՝ ${ig == null ? "չի տալիս" : fmt.full(ig)}</small></label>`;
+    const chosen = handles(c.who);
+    const picks = state.data.participants.filter((x) => x.handle !== p.handle)
+      .map((x) => `<button type="button" class="chip" data-act="collab-pick" data-h="${esc(x.handle)}" data-fk="cbp-${esc(x.handle)}" aria-pressed="${chosen.includes(x.handle.toLowerCase())}">${x.is_me ? "Դու" : "@" + esc(x.handle)}</button>`).join("");
+    return `<form class="cb-panel" id="cb-${p.id}" data-collab-form novalidate>
+      <div class="cb-why">
+        <span class="cb-ic">${svg("warn")}</span>
+        <div>
+          <b>${p.is_collab ? `Այս ${what} համատեղ է (Collab)` : `Այս ${what} համատե՞ղ է (Collab)`}</b>
+          <p>Համատեղ ${what} Instagram-ը մեզ տալիս է միայն հեղինակի՝ @${esc(p.handle)}-ի տակ։ <b>Views-ը ճիշտ է</b>, բայց likes-ը և comments-ը կարող են ամբողջական չլինել։</p>
+          <p>Բացիր ${what}, և եթե այնտեղ ուրիշ թվեր ես տեսնում, գրիր դրանք այստեղ։ ${link}</p>
+        </div>
+      </div>
+      <div class="cb-fields">
+        ${field("likes", "Likes", "heart", p.ig_likes)}${field("comments", "Comments", "comment", p.ig_comments)}
+        <label class="cb-f cb-who"><span>${svg("collab")}Collaborator-ի էջը</span>
+          <input type="text" data-cb="who" data-fk="cbf-who" value="${esc(c.who)}" placeholder="@username կամ հղում" autocomplete="off" autocapitalize="none" spellcheck="false">
+          <small>Մի քանիսը բաժանիր ստորակետով</small></label>
+      </div>
+      ${picks ? `<div class="cb-picks"><span>Քո մրցակիցներից՝</span>${picks}</div>` : ""}
+      <p class="cb-hint">Քո գրած թիվը կմնա նույնը, մինչև ինքդ չփոխես։ Եթե Instagram-ում likes-ը շատանա, նորից բացիր և գրիր նոր թիվը։ Դատարկ թողնես՝ կերևա Instagram-ի տված թիվը։</p>
+      <p class="cb-hint">Եթե collaborator-ը քո մրցակիցների ցանկում է, այս ${p.type === "reels" ? "video-ի" : "փոստի"} views-ը, likes-ը և comments-ը կգումարվեն նաև նրա ընդհանուր թվերին։</p>
+      ${c.err ? `<p class="cb-err" role="alert">${esc(c.err)}</p>` : ""}
+      <div class="cb-row">
+        ${p.is_collab ? `<button type="button" class="cb-link" data-act="collab-off" data-fk="cb-off"${c.busy ? " disabled" : ""}>Համատեղ չէ</button>` : ""}
+        ${p.is_edited ? `<button type="button" class="cb-link" data-act="collab-reset" data-fk="cb-reset"${c.busy ? " disabled" : ""}>Վերադարձնել Instagram-ի թվերը</button>` : ""}
+        <span class="sp"></span>
+        <button type="button" class="btn" data-act="collab" data-id="${p.id}">Փակել</button>
+        <button type="submit" class="btn btn-primary"${c.busy ? " disabled" : ""}>${p.is_collab ? "Պահպանել" : "Նշել որպես Collab"}</button>
+      </div>
+    </form>`;
+  }
+
+  function openCollab(id) {
+    const p = state.data.posts.find((x) => x.id === id);
+    if (!p || (state.collab && state.collab.id === id)) { state.collab = null; return; }
+    // only the user's own numbers are prefilled; Instagram's are shown as placeholders
+    const own = (v, ig) => (v === ig || v == null ? "" : String(v));
+    state.collab = { id, likes: own(p.likes, p.ig_likes), comments: own(p.comments, p.ig_comments), who: p.collab_with.map((h) => "@" + h).join(", "), err: "", busy: false };
+  }
+
+  async function saveCollab(body, msg) {
+    const c = state.collab;
+    if (!c || c.busy) return;
+    c.busy = true;
+    c.err = "";
+    renderPosts();
+    try {
+      const res = await fetch(`/api/competitors/posts/${c.id}/collab`, {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const d = (await res.json().catch(() => ({}))).detail;
+        throw new Error(Array.isArray(d) ? (d[0].msg || "").replace(/^Value error, /, "") : d || "Չհաջողվեց պահպանել");
+      }
+      if (state.collab === c) state.collab = null;
+      toast(msg);
+      await load(true);
+    } catch (e) {
+      c.err = e.message;
+      c.busy = false;
+      renderPosts();
+    }
+  }
+
+  function submitCollab() {
+    const c = state.collab;
+    const body = { is_collab: true, collab_with: handles(c.who) };
+    for (const k of ["likes", "comments"]) {
+      const v = c[k].trim();
+      if (v !== "" && !/^\d{1,9}$/.test(v)) {
+        c.err = "Գրիր միայն ամբողջ թիվ, օրինակ՝ 1250";
+        renderPosts();
+        $(`[data-cb="${k}"]`)?.focus();
+        return;
+      }
+      body[k] = v === "" ? null : +v;
+    }
+    saveCollab(body, "Պահպանված է");
   }
 
   function renderPosts() {
@@ -302,12 +444,12 @@
     const items = slice.map((p) => {
       const title = (p.caption || "").split("\n")[0].trim() || "Առանց նկարագրության";
       const likes = p.likes == null ? `<span title="Likes-ը թաքցված է">—</span>` : fmt.compact(p.likes);
-      return `<li class="p-item">
+      return `<li class="p-item${p.is_collab ? " is-collab" : ""}">
         <span class="thumb" style="--c:${p.color}">${p.image_url ? `<img src="${esc(p.image_url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
           <span class="tb" aria-hidden="true">${svg(p.type)}</span></span>
         <div class="p-main">
           <span class="p-title ell" title="${esc(title)}">${esc(title)}</span>
-          <span class="p-meta"><span class="dot" style="background:${p.color}"></span><span class="ell">@${esc(p.handle)} · ${TYPES[p.type]} · ${fmt.ago(p.posted_at)}</span></span>
+          <span class="p-meta"><span class="dot" style="background:${p.color}"></span><span class="ell">@${esc(p.handle)}${p.collab_with.map((h) => ` × @${esc(h)}`).join("")} · ${TYPES[p.type]} · ${fmt.ago(p.posted_at)}</span>${collabTag(p)}</span>
         </div>
         <span class="p-stats">
             <span class="${on("likes")}" aria-label="Likes">${svg("heart")}${likes}</span>
@@ -316,6 +458,7 @@
         </span>
         <span class="p-views"><b class="num">${p.views == null ? "—" : fmt.compact(p.views)}</b><span>Views</span></span>
         ${p.permalink ? `<a class="ext" href="${esc(p.permalink)}" target="_blank" rel="noopener" aria-label="Բացել փոստը Instagram-ում">${svg("ext")}</a>` : "<span></span>"}
+        ${collabPanel(p)}
       </li>`;
     }).join("");
 
@@ -342,11 +485,13 @@
     $("#cmp-posts").innerHTML = `
       <div class="sec-head">
         <div>
-          <h2 id="posts-title">Մրցակիցների լավագույն փոստերը</h2>
+          <div class="t"><h2 id="posts-title">Մրցակիցների լավագույն փոստերը</h2>
+            <button type="button" class="wn-btn" data-act="pinfo" data-fk="pinfo" aria-expanded="${state.pInfo}" aria-controls="posts-info">${svg("warn")}Կարևոր է իմանալ${svg("chev")}</button></div>
           <p>${list.length} փոստ ${state.days} օրում${state.pAcc === "all" ? "" : ` · @${esc(state.pAcc)}`}</p>
         </div>
         <div class="seg seg-soft" role="group" aria-label="Փոստի տեսակ">${typeSeg}</div>
       </div>
+      ${state.pInfo ? postInfo() : ""}
       ${accs.length > 1 ? `<div class="sort-row" role="group" aria-label="Հաշիվ"><span>Հաշիվ՝</span>${accChips}</div>` : ""}
       <div class="sort-row" role="group" aria-label="Դասավորել"><span>Դասավորել՝</span>${sorts}</div>
       ${items ? `<ul class="p-list">${items}</ul>` : `<p class="p-empty">Այս ժամանակահատվածում փոստեր չկան։</p>`}
@@ -362,16 +507,20 @@
     toast._t = setTimeout(() => (t.hidden = true), 4000);
   }
 
-  async function load() {
+  let loadSeq = 0;
+  async function load(quick = false) { // quick: after an edit, the server doesn't ask Instagram again
+    const seq = ++loadSeq;
     const err = $("#page-error");
     try {
-      const res = await fetch(`/api/competitors/page?days=${state.days}`);
+      const res = await fetch(`/api/competitors/page?days=${state.days}${quick ? "&quick=1" : ""}`, { cache: "no-store" });
       const body = await res.json().catch(() => ({}));
+      if (seq !== loadSeq) return; // a newer load started: don't put old numbers back
       if (!res.ok) throw new Error(body.detail || `HTTP ${res.status}`);
       state.data = body;
       err.hidden = true;
       render();
     } catch (e) {
+      if (seq !== loadSeq) return;
       err.textContent = "Տվյալները չհաջողվեց բեռնել։ " + e.message;
       err.hidden = false;
     }
@@ -447,6 +596,14 @@
       if (a === "add-open") return openAdd();
       if (a === "add-cancel") { state.adding = false; state.addErr = ""; renderCards(); $('[data-fk="add-open"]')?.focus(); return; }
       if (a === "help") state.cmpHelp = !state.cmpHelp;
+      else if (a === "pinfo") state.pInfo = !state.pInfo;
+      else if (a === "collab") openCollab(+act.dataset.id);
+      else if (a === "collab-off") return saveCollab({ is_collab: false }, "Collab նշումը հանված է");
+      else if (a === "collab-reset") return saveCollab({ is_collab: true, collab_with: handles(state.collab.who) }, "Վերադարձված են Instagram-ի թվերը");
+      else if (a === "collab-pick") {
+        const list = handles(state.collab.who), h = act.dataset.h.toLowerCase();
+        state.collab.who = (list.includes(h) ? list.filter((x) => x !== h) : [...list, h]).map((x) => "@" + x).join(", ");
+      }
       else if (a === "mode") state.cmpMode = act.dataset.mode;
       else if (a === "gopen") state.gOpen[act.dataset.m] = !state.gOpen[act.dataset.m];
       else if (a === "gchart") state.gChart[act.dataset.m] = !state.gChart[act.dataset.m];
@@ -483,6 +640,22 @@
     const v = $("#add-input").value.trim();
     if (!v) { state.addErr = "Գրիր մրցակցի Instagram handle-ը"; renderCards(); $("#add-input").focus(); return; }
     if (!state.addBusy) addCompetitor(v);
+  });
+
+  $("#cmp-posts").addEventListener("input", (e) => {
+    const k = e.target.dataset.cb;
+    // a number input gives "" for text it can't parse: keep that apart from an empty field
+    if (!k || !state.collab) return;
+    state.collab[k] = e.target.validity.badInput ? "?" : e.target.value;
+    if (k === "who") {
+      const list = handles(state.collab.who);
+      document.querySelectorAll('[data-act="collab-pick"]').forEach((b) => b.setAttribute("aria-pressed", String(list.includes(b.dataset.h.toLowerCase()))));
+    }
+  });
+  $("#cmp-posts").addEventListener("submit", (e) => {
+    if (!e.target.matches("[data-collab-form]")) return;
+    e.preventDefault();
+    submitCollab();
   });
 
   $("#add-top").addEventListener("click", openAdd);

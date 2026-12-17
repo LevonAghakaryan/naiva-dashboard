@@ -382,6 +382,10 @@ CREATE TABLE competitor_posts (
   likes         INT UNSIGNED,                    -- NULL: the owner hides like counts
   comments      INT UNSIGNED NOT NULL DEFAULT 0,
   views         INT UNSIGNED,                    -- NULL: not returned
+  is_collab       BOOLEAN NOT NULL DEFAULT 0,    -- marked by the user (the API doesn't say)
+  manual_likes    INT UNSIGNED,                  -- typed by the user for a collab; NULL: use Instagram's
+  manual_comments INT UNSIGNED,
+  collab_with     VARCHAR(255),                  -- collaborators' usernames typed by the user: "a,b"
   posted_at     DATETIME NOT NULL,
   updated_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (competitor_id) REFERENCES competitors(id) ON DELETE CASCADE,

@@ -8,6 +8,9 @@ Saves / shares / reach are insights, available only to an account's owner → no
   ER (per post)   = (likes + comments) / followers × 100; the account ER is the average over posts
   Posts           = number of posts in the period
   Likes, Comments, Views = total over the posts in the period (hidden likes / missing views are skipped)
+
+A collab post comes from the API only under its publisher. Once the user names the collaborators, it also
+counts for them (a competitor in the list or "you"), as on their Instagram profiles.
 """
 from __future__ import annotations
 
@@ -19,7 +22,7 @@ from app.integrations.instagram_discovery import DiscoveredAccount, DiscoveryErr
 from app.models import Competitor, CompetitorDailyStats, CompetitorPost, IgAccount
 from app.repositories.analytics_repository import AnalyticsRepository
 from app.repositories.competitor_repository import CompetitorRepository
-from app.schemas.competitor import CompetitorPostOut, CompetitorsPageOut, Metrics, Participant
+from app.schemas.competitor import CollabIn, CompetitorPostOut, CompetitorsPageOut, Metrics, Participant
 from core.config import settings
 
 MAX_COMPETITORS = 10
@@ -70,19 +73,29 @@ class CompetitorService:
 
     # ---------- page ----------
 
-    def page(self, days: int) -> CompetitorsPageOut:
+    def page(self, days: int, quick: bool = False) -> CompetitorsPageOut:
+        """quick: right after an edit — reuse your last public counters instead of asking Instagram again."""
         end = self.today
         start = end - timedelta(days=days - 1)
         before = start - timedelta(days=1)
         since, until = datetime.combine(start, time.min), datetime.combine(end + timedelta(days=1), time.min)
 
-        participants = [self._me(days, start, end, before)]
         competitors = self.repo.list(self.user_id)
         colors = {c.id: COLORS[i % len(COLORS)] for i, c in enumerate(competitors)}
         posts = self.repo.posts([c.id for c in competitors], since, until)
         by_comp: dict[int, list[CompetitorPost]] = {}
         for p in posts:
             by_comp.setdefault(p.competitor_id, []).append(p)
+        id_of = {c.username.lower(): c.id for c in competitors}
+        my_handle = self.account.username.lower()
+        my_collabs: list[CompetitorPost] = []
+        for p in posts:
+            for handle in p.collaborators:
+                if handle == my_handle:
+                    my_collabs.append(p)
+                elif id_of.get(handle, p.competitor_id) != p.competitor_id:
+                    by_comp.setdefault(id_of[handle], []).append(p)
+        participants = [self._me(days, start, end, before, my_collabs, quick)]
 
         followers_of: dict[int, int] = {}
         for c in competitors:
@@ -98,14 +111,15 @@ class CompetitorService:
                 followers_delta=(followers - prev.followers) if snap and prev else None,
                 post_count=len(mine), has_data=snap is not None,
                 last_synced_at=c.last_synced_at, sync_error=c.sync_error,
-                metrics=_metrics(followers, [(p.likes, p.comments, p.views) for p in mine], days),
+                metrics=_metrics(followers, [p.shown for p in mine], days),
             ))
 
         handle_of = {c.id: c.username for c in competitors}
         rows = []
         for p in posts:
             f = followers_of.get(p.competitor_id) or 0
-            er = round((p.likes + p.comments) / f * 100, 2) if f and p.likes is not None else None
+            likes, comments, _ = p.shown
+            er = round((likes + comments) / f * 100, 2) if f and likes is not None else None
             rows.append((p, er))
         ers = [er for _, er in rows if er is not None]
         avg_er = round(_avg(ers), 2) if ers else None
@@ -114,7 +128,9 @@ class CompetitorService:
                 id=p.id, competitor_id=p.competitor_id, handle=handle_of[p.competitor_id],
                 color=colors[p.competitor_id], type=p.type, caption=p.caption, permalink=p.permalink,
                 image_url=p.thumbnail_url or (p.media_url if p.type != "reels" else None),
-                posted_at=p.posted_at, likes=p.likes, comments=p.comments, views=p.views,
+                posted_at=p.posted_at, likes=p.shown[0], comments=p.shown[1], views=p.shown[2],
+                is_collab=p.is_collab, is_edited=p.is_edited, collab_with=p.collaborators,
+                ig_likes=p.likes, ig_comments=p.comments,
                 er=er, er_good=None if er is None or avg_er is None else er >= avg_er,
             )
             for p, er in rows
@@ -125,7 +141,7 @@ class CompetitorService:
             posts=out_posts, avg_post_er=avg_er,
         )
 
-    def _my_public_rows(self, start: date, end: date) -> list[tuple[int | None, int, int | None]] | None:
+    def _my_public_rows(self, start: date, end: date, quick: bool = False) -> list[tuple[int | None, int, int | None]] | None:
         """Your posts read the SAME way as a competitor's (Business Discovery, public counters).
         Public views include paid (boosted) plays, insights views don't — so insights would make
         you look smaller than a competitor whose public counter we read. None → fall back to insights."""
@@ -133,7 +149,7 @@ class CompetitorService:
         if not settings.instagram_sync or acc.ig_user_id.startswith("demo_"):
             return None
         hit = _MY_PUBLIC_CACHE.get(acc.id)
-        if hit is None or monotonic() - hit[0] > MY_PUBLIC_TTL:
+        if hit is None or (not quick and monotonic() - hit[0] > MY_PUBLIC_TTL):
             try:
                 hit = (monotonic(), self._discover(acc.username))
             except DiscoveryError:
@@ -143,16 +159,18 @@ class CompetitorService:
         return [(p.likes, p.comments, p.views) for p in hit[1].posts
                 if p.type in FEED_TYPES and since <= p.posted_at < until]
 
-    def _me(self, days: int, start: date, end: date, before: date) -> Participant:
+    def _me(self, days: int, start: date, end: date, before: date,
+            collabs: list[CompetitorPost] = (), quick: bool = False) -> Participant:
         acc = self.account
         followers = self.repo.my_followers(acc.id, end) or acc.followers_count or 0
         prev = self.repo.my_followers(acc.id, before)
-        rows = self._my_public_rows(start, end)
+        rows = self._my_public_rows(start, end, quick)
         if rows is None:
             rows = [
                 (st.likes if st else 0, st.comments if st else 0, st.views if st else None)
                 for _, st in self.analytics.list_posts(acc.id, FEED_TYPES, start, end)
             ]
+        rows = rows + [p.shown for p in collabs]  # published by a competitor together with you
         return Participant(
             id=None, handle=acc.username, name=acc.user.name if acc.user else None, is_me=True,
             color=ME_COLOR, avatar_url=acc.profile_pic_url, biography=None, website=None,
@@ -189,6 +207,25 @@ class CompetitorService:
         if comp is None:
             raise CompetitorNotFound("Մրցակիցը չգտնվեց")
         self.repo.remove(comp)
+        self.repo.commit()
+
+    # ---------- collab posts ----------
+
+    def set_collab(self, post_id: int, data: CollabIn) -> None:
+        """Mark / unmark a post as a collab and keep what the user typed for it. A number equal to
+        Instagram's isn't stored, so it keeps being refreshed by the sync."""
+        post = self.repo.post(self.user_id, post_id)
+        if post is None:
+            raise CompetitorNotFound("Փոստը չգտնվեց")
+
+        def own(value: int | None, instagram: int | None) -> int | None:
+            return value if data.is_collab and value != instagram else None
+        post.is_collab = data.is_collab
+        post.manual_likes = own(data.likes, post.likes)
+        post.manual_comments = own(data.comments, post.comments)
+        publisher = post.competitor.username.lower()
+        handles = [h for h in data.collab_with if h != publisher] if data.is_collab else []
+        post.collab_with = ",".join(handles) or None
         self.repo.commit()
 
     # ---------- sync (Business Discovery) ----------

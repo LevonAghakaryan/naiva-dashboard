@@ -319,9 +319,12 @@ Instagram API-ին իրական միացումը (`instagram_client.py`) կան�
 **API.**
 | Endpoint | Ինչ է անում |
 |---|---|
-| `GET /api/competitors/page?days=30` | Մասնակիցներ (դու + մրցակիցներ, 6 ցուցանիշ, followers_delta, bio …) + ժամանակահատվածի փոստեր (ER, er_good) |
+| `GET /api/competitors/page?days=30` | Մասնակիցներ (դու + մրցակիցներ, 6 ցուցանիշ, followers_delta, bio …) + ժամանակահատվածի փոստեր (ER, er_good)։ `&quick=1`՝ խմբագրումից հետո, առանց Instagram-ին նորից դիմելու |
 | `POST /api/competitors` | `{username}`. ստուգումներ՝ քո հաշիվը, կրկնություն, ≤10, ձևաչափ |
 | `DELETE /api/competitors/{id}` | Հեռացնում է պատմության հետ միասին |
+| `PUT /api/competitors/posts/{id}/collab` | `{is_collab, likes?, comments?, collab_with: []}`. փոստը նշել որպես Collab, ձեռքով գրել likes/comments-ը և collaborator-ի էջը (null = Instagram-ի թիվը, `is_collab=false`՝ ջնջում է ձեռքով գրածը) |
+
+**Collab փոստեր.** Business Discovery-ն համատեղ փոստը տալիս է միայն հրապարակողի հաշվի տակ և չի ասում, որ այն համատեղ է (`collaborators` դաշտը մերժվում է, oEmbed-ն էլ չի ասում. ստուգված է 17.12.2026), ուստի user-ն ինքն է նշում («Collab?» կոճակը փոստի տակ)։ Խնդիրն ու լուծումը user-ին բացատրում է կարմիր «Կարևոր է իմանալ» կոճակը (`postInfo()`)։ Եթե `collab_with`-ի էջը մրցակիցների ցանկում է (կամ քո հաշիվն է), փոստը հաշվվում է նաև նրա մոտ։ Ձեռքով գրած թվերը `competitor_posts.manual_*`-ում են (`db/migrations/2026-12-17_competitor_collab.sql`), sync-ը դրանց չի կպնում. էջի թվերն ու գումարները հաշվվում են `CompetitorPost.shown`-ով։
 
 Ստուգված է MySQL-ով (API + UI), SQLite-ով (`seed --reset`-ի ճանապարհը), mock-ված Business Discovery-ով (sync, upsert, մերժում) և Edge headless-ով 375/768/1280/1440px լայնություններում (կտրվածքներ և horizontal scroll չկան)։ Ինտերակցիաներն էլ են ստուգված՝ ✕, ↗, քարտի click/Enter, էջավորում, ֆիլտրեր, ավելացում և հեռացում։
 
