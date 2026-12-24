@@ -12,7 +12,7 @@ argon2-cffi==25.1.0
 webauthn==3.1.0  # passkeys
 redis==8.2.1  # only used when REDIS_URL is set (shared login limiter)
 python-multipart==0.0.34
-pyotp==2.12.4
+pyotp==2.12.5
 qrcode[png]==8.2
 pypng==0.20220715.0
 email-validator==2.4.0
