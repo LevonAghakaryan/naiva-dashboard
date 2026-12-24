@@ -124,7 +124,7 @@ def test_register(client, db):
     body = r.json()
     assert body == {"id": body["id"], "username": "anna", "email": "anna@example.com", "email_verified": False}
     user = db.get(User, body["id"])
-    assert user.password_hash != PASSWORD and user.password_hash.startswith("$2")
+    assert user.password_hash != PASSWORD and user.password_hash.startswith("$argon2id$")
 
     assert register(client, email="other@example.com").status_code == 409
     dup = register(client, username="anna2", email="ANNA@example.COM")
@@ -273,7 +273,10 @@ def test_disable_2fa_needs_password_and_code(client, clock):
 
     r = client.post("/auth/2fa/disable", headers=h, json={"password": PASSWORD, "code": pyotp.TOTP(secret).at(clock())})
     assert r.status_code == 200
-    assert client.get("/auth/me", headers=h).json()["totp_enabled"] is False
+    # every older token stops working at once (token_version); a new login no longer asks the code
+    assert client.get("/auth/me", headers=h).status_code == 401
+    fresh = tokens(client)
+    assert client.get("/auth/me", headers=bearer(fresh["access_token"])).json()["totp_enabled"] is False
     assert client.post("/auth/refresh", json={"refresh_token": t["refresh_token"]}).status_code == 401  # logged out
     assert "access_token" in login(client).json()  # no 2FA step any more
 

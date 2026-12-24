@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import logging
 import smtplib
+import ssl
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -59,9 +60,15 @@ def _smtp(mail: Mail) -> None:
     msg["Subject"] = mail.subject
     msg.set_content(mail.text)
     msg.add_alternative(mail.html, subtype="html")
-    with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15) as s:
-        if settings.smtp_starttls:
-            s.starttls()
+    # Certificates are verified (smtplib's own default context does not check them).
+    tls = ssl.create_default_context()
+    if settings.smtp_port == 465:  # implicit TLS ("SMTPS")
+        conn = smtplib.SMTP_SSL(settings.smtp_host, settings.smtp_port, timeout=15, context=tls)
+    else:
+        conn = smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15)
+    with conn as s:
+        if settings.smtp_starttls and settings.smtp_port != 465:
+            s.starttls(context=tls)
         if settings.smtp_user:
             s.login(settings.smtp_user, settings.smtp_password)
         s.send_message(msg)
@@ -76,7 +83,7 @@ def _resend(mail: Mail) -> None:
         "Authorization": f"Bearer {settings.resend_api_key}", "Content-Type": "application/json",
         "User-Agent": "creatorly"})
     try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
+        with urllib.request.urlopen(req, timeout=15) as resp:  # nosec B310 — fixed https URL (RESEND_URL)
             resp.read()
     except urllib.error.HTTPError as e:
         raise RuntimeError(f"Resend {e.code}: {e.read()[:300]!r}") from None

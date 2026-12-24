@@ -10,6 +10,7 @@ from app.models.analytics import (
 from app.models.backup_code import BackupCode
 from app.models.billing import Payment, PaymentEvent, Plan, Subscription
 from app.models.email_token import EmailToken
+from app.models.security import Passkey, RefreshToken
 from app.models.competitor import Competitor, CompetitorDailyStats, CompetitorPost
 from app.models.finance import Category, Deal, Transaction
 from app.models.ig_account import IgAccount
@@ -41,6 +42,8 @@ __all__ = [
     "Payment",
     "PaymentEvent",
     "EmailToken",
+    "RefreshToken",
+    "Passkey",
     "IgAccount",
     "AccountDailyStats",
     "AccountPeriodStats",

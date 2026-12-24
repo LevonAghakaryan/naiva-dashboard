@@ -16,7 +16,7 @@ def _password_bytes(v: str) -> str:
 class RegisterIn(BaseModel):
     username: str = Field(pattern=r"^[a-zA-Z0-9_]{3,32}$")  # no "@": login tells email from username by it
     email: EmailStr
-    password: str = Field(min_length=8, max_length=72)
+    password: str = Field(min_length=8, max_length=128)
 
     _pw = field_validator("password")(_password_bytes)
 
@@ -44,7 +44,10 @@ class TwoFactorRequired(BaseModel):
 
 
 class AccessToken(BaseModel):
+    """refresh_token: the next one (rotation) — keep it, the one you sent is spent. Missing only when the
+    same token was just rotated by a parallel request (keep the newest you have)."""
     access_token: str
+    refresh_token: str | None = None
     token_type: Literal["bearer"] = "bearer"
 
 
@@ -58,8 +61,8 @@ class RefreshIn(BaseModel):
 
 
 class PasswordChangeIn(BaseModel):
-    old_password: str = Field(max_length=72)
-    new_password: str = Field(min_length=8, max_length=72)
+    old_password: str = Field(max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
     code: str | None = Field(default=None, description="required when 2FA is enabled")
 
     _pw = field_validator("new_password")(_password_bytes)
@@ -70,7 +73,7 @@ class CodeIn(BaseModel):
 
 
 class TwoFaDisableIn(BaseModel):
-    password: str = Field(max_length=72)
+    password: str = Field(max_length=128)
     code: str = Field(min_length=6, max_length=20)
 
 
@@ -100,7 +103,7 @@ class TokenIn(BaseModel):
 
 class PasswordResetIn(BaseModel):
     token: str = Field(min_length=10, max_length=200)
-    new_password: str = Field(min_length=8, max_length=72)
+    new_password: str = Field(min_length=8, max_length=128)
 
     _pw = field_validator("new_password")(_password_bytes)
 
@@ -112,7 +115,7 @@ class RegisterOut(UserOut):
 # ---------- web pages (cookies instead of tokens in the body)
 class WebLoginIn(BaseModel):
     login: str = Field(min_length=1, max_length=255, description="username or email")
-    password: str = Field(min_length=1, max_length=72)
+    password: str = Field(min_length=1, max_length=128)
 
 
 class WebLogin2faIn(BaseModel):

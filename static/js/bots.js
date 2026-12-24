@@ -75,7 +75,7 @@
     const ks = path.split("."); const last = ks.pop();
     ks.reduce((o, k) => o[k], obj)[last] = val;
   }
-  const thumbHtml = (m, cls = "thumb") => `<span class="${cls}">${m && m.thumb ? `<img onerror="this.remove()" src="${esc(m.thumb)}" alt="" loading="lazy">` : ""}${m && m.type === "reels" ? '<span class="play">▶</span>' : ""}</span>`;
+  const thumbHtml = (m, cls = "thumb") => `<span class="${cls}">${m && m.thumb ? `<img data-hide-broken src="${esc(m.thumb)}" alt="" loading="lazy">` : ""}${m && m.type === "reels" ? '<span class="play">▶</span>' : ""}</span>`;
 
   function syncUrl(push) {
     const u = new URL(location.href);
@@ -338,7 +338,7 @@
   }
   const pickHtml = (p, sel) => `<button type="button" class="pick" data-pick="${p.id}" aria-pressed="${p.id === sel}"
     aria-label="${esc((p.caption || (p.type === "reels" ? "Reels" : p.type === "story" ? "Story" : "Փոստ")) + " · " + fmt.dayMonth(p.posted_at))}">
-    <span class="cap">${esc(p.caption || "")}</span>${p.thumb ? `<img onerror="this.remove()" src="${esc(p.thumb)}" alt="" loading="lazy">` : ""}${p.type === "reels" ? '<span class="play">▶</span>' : ""}</button>`;
+    <span class="cap">${esc(p.caption || "")}</span>${p.thumb ? `<img data-hide-broken src="${esc(p.thumb)}" alt="" loading="lazy">` : ""}${p.type === "reels" ? '<span class="play">▶</span>' : ""}</button>`;
 
   function keywordsStep(n) {
     const r = S.draft, dm = r.trigger_type === "dm_keyword", story = r.trigger_type === "story_reply";
@@ -612,7 +612,7 @@
       <div class="ph-status"><span>9:41</span><span class="sig"><span class="bars"><i style="height:4px"></i><i style="height:6px"></i><i style="height:8px"></i><i style="height:10px"></i></span><span class="bat"></span></span></div>
       ${bar}<div class="ph-body">${body}</div></div></div>`;
   }
-  const phAv = () => `<span class="ph-av"><span>${S.meta.avatar_url ? `<img onerror="this.remove()" src="${esc(S.meta.avatar_url)}" alt="">` : esc(S.meta.username.slice(0, 1).toUpperCase())}</span></span>`;
+  const phAv = () => `<span class="ph-av"><span>${S.meta.avatar_url ? `<img data-hide-broken src="${esc(S.meta.avatar_url)}" alt="">` : esc(S.meta.username.slice(0, 1).toUpperCase())}</span></span>`;
   const msg = (t, me) => `<div class="ph-msg${me ? " me" : ""}">${esc(t)}</div>`;
   const card = (t, btn) => `<div class="ph-card">${msg(t)}${btn ? `<span class="b">${esc(btn)}</span>` : ""}</div>`;
 
@@ -643,11 +643,11 @@
     if (S.ptab === "post") {
       const m = d.media;
       if (d.trigger_type === "story_reply") {
-        return phone("", `<div class="ph-img" style="margin:0 -12px;flex:1;aspect-ratio:auto;border-radius:12px">${m && m.thumb ? `<img onerror="this.remove()" src="${esc(m.thumb)}" alt="">` : (d.media_mode === "any" ? "Ցանկացած story" : "Ընտրիր story")}</div>
+        return phone("", `<div class="ph-img" style="margin:0 -12px;flex:1;aspect-ratio:auto;border-radius:12px">${m && m.thumb ? `<img data-hide-broken src="${esc(m.thumb)}" alt="">` : (d.media_mode === "any" ? "Ցանկացած story" : "Ընտրիր story")}</div>
           <div class="ph-msg" style="align-self:stretch;max-width:none;background:transparent;border:1px solid #3F3F46">Պատասխանել ${esc(user)}-ին…</div>`);
       }
       const label = d.media_mode === "any" ? "Ցանկացած փոստ" : d.media_mode === "next" ? "Հաջորդ փոստը" : "Ընտրիր փոստը";
-      const cover = m && m.thumb ? `<img onerror="this.remove()" src="${esc(m.thumb)}" alt="">` : "";
+      const cover = m && m.thumb ? `<img data-hide-broken src="${esc(m.thumb)}" alt="">` : "";
       const fallback = `<span class="ph-ph">${esc(m ? (m.caption || (m.type === "reels" ? "Reels" : "Փոստ")) : label)}</span>`;
       if (m && m.type === "reels") {
         // like the Reels viewer: the whole 9:16 cover, actions on the right, name + 2 caption lines over it

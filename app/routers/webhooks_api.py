@@ -15,14 +15,17 @@ from core.database import SessionLocal
 
 log = logging.getLogger(__name__)
 router = APIRouter(include_in_schema=False)
+MAX_WEBHOOK_BYTES = 1024 * 1024  # Meta batches are a few KB; anything this big is not from Meta
 
 
 @router.get("/webhooks/instagram")
 def verify(request: Request):
     q = request.query_params
     expected = settings.meta_webhook_verify_token
-    if q.get("hub.mode") == "subscribe" and expected and secrets.compare_digest(q.get("hub.verify_token") or "", expected):
-        return PlainTextResponse(q.get("hub.challenge") or "")
+    challenge = q.get("hub.challenge") or ""
+    if q.get("hub.mode") == "subscribe" and expected and secrets.compare_digest(q.get("hub.verify_token") or "", expected) \
+            and challenge.isdigit() and len(challenge) <= 64:  # Meta sends a number; never echo arbitrary text
+        return PlainTextResponse(challenge)
     return Response(status_code=403)
 
 
@@ -33,7 +36,11 @@ def _store(body: dict) -> int:
 
 @router.post("/webhooks/instagram")
 async def receive(request: Request):
+    if int(request.headers.get("content-length") or 0) > MAX_WEBHOOK_BYTES:
+        return Response(status_code=413)
     raw = await request.body()
+    if len(raw) > MAX_WEBHOOK_BYTES:
+        return Response(status_code=413)
     if not webhook_service.signature_ok(raw, request.headers.get("x-hub-signature-256")):
         log.warning("webhook with a wrong signature rejected")
         return Response(status_code=403)

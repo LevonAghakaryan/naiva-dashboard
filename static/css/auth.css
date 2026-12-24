@@ -66,6 +66,8 @@
 /* «Continue with Google» + «or» divider */
 .au-google { width: 100%; justify-content: center; min-height: 48px; font-weight: 600; text-decoration: none; gap: 10px; }
 .au-google svg { width: 20px; height: 20px; }
+.au-passkey { width: 100%; justify-content: center; min-height: 44px; margin-top: 10px; font-weight: 600; gap: 8px; }
+.au-passkey svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .au-or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; }
 .au-or::before, .au-or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 

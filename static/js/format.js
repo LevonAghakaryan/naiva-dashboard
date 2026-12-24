@@ -62,9 +62,34 @@
     escape(s) {
       return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     },
+
+    // A link from data (Instagram permalinks): only http(s) or a same-site path, never javascript:/data:.
+    safeUrl(u) {
+      const s = String(u ?? "").trim();
+      // "/\evil.com" and "/<tab>/evil.com" are read by browsers as "//evil.com" (another site)
+      if (/[\\\u0000-\u0020\u007f]/.test(s)) return "";
+      if (s.startsWith("/") && !s.startsWith("//")) return s;
+      try {
+        const url = new URL(s);
+        return url.protocol === "https:" || url.protocol === "http:" ? url.href : "";
+      } catch { return ""; }
+    },
+
+    // For url('…') inside a style="" attribute: no quote or bracket can end the CSS string.
+    // Takes a safeUrl() result (already %-encoded, so no second encodeURI that would turn %20 into %2520).
+    cssUrl(u) {
+      return String(u ?? "").replace(/['"()\\\s]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0"));
+    },
   };
 
   window.fmt = fmt;
+
+  // <img data-hide-broken>: a picture that fails to load is removed. One listener instead of inline
+  // onerror="" handlers, which the Content-Security-Policy (script-src 'self') blocks.
+  document.addEventListener("error", (e) => {
+    const el = e.target;
+    if (el instanceof HTMLImageElement && el.hasAttribute("data-hide-broken")) el.remove();
+  }, true);
 
   // Any element with data-compact="12345" gets the compact form.
   document.querySelectorAll("[data-compact]").forEach((el) => {

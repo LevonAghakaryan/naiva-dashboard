@@ -54,7 +54,7 @@ def _post_token(form: dict) -> dict:
     req = urllib.request.Request(TOKEN_URL, data=urllib.parse.urlencode(form).encode(),
                                  headers={"Content-Type": "application/x-www-form-urlencoded"})
     try:
-        with urllib.request.urlopen(req, timeout=15) as r:
+        with urllib.request.urlopen(req, timeout=15) as r:  # nosec B310 — fixed https URL (TOKEN_URL)
             return json.loads(r.read())
     except urllib.error.HTTPError as e:
         try:

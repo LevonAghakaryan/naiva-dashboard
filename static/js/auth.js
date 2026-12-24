@@ -82,6 +82,29 @@
   // ---------- login ----------
   const loginForm = document.getElementById("step-login");
   const twoFaForm = document.getElementById("step-2fa");
+
+  // ---------- passkey (fingerprint / face / PIN of this device) ----------
+  const pkBtn = document.querySelector("[data-passkey-login]");
+  if (pkBtn && window.passkeys && window.passkeys.supported) {
+    pkBtn.hidden = false;
+    pkBtn.addEventListener("click", async () => {
+      showError(loginForm, "");
+      pkBtn.disabled = true;
+      try {
+        const opts = await post("/auth/web/passkey/options", {});
+        if (!opts.ok) return showError(loginForm, "Passkey-ով մուտքը հիմա հասանելի չէ։");
+        let credential;
+        try { credential = await window.passkeys.get(opts.data); }
+        catch { return; } // the person closed the device's dialog
+        const r = await post("/auth/web/passkey/verify", { credential });
+        if (r.ok) return location.assign(nextUrl);
+        showError(loginForm, r.status === 429 ? TOO_MANY
+          : r.status === 403 ? "Այս հաշիվն անջատված է։"
+          : "Այս passkey-ը չի ճանաչվել։ Մտիր գաղտնաբառով։");
+      } catch { showError(loginForm, NETWORK); }
+      finally { pkBtn.disabled = false; }
+    });
+  }
   let tempToken = null;
   let backupMode = false;
 
@@ -175,7 +198,7 @@
     const FIELD_ERRORS = {
       username: "Username-ը՝ 3–32 նիշ, միայն լատինատառ, թվեր կամ _ (առանց @-ի)։",
       email: "Email-ը սխալ է։",
-      password: "Գաղտնաբառը՝ 8–72 նիշ։",
+      password: "Գաղտնաբառը՝ 8–128 նիշ։",
     };
     regForm.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -203,8 +226,9 @@
           }
           return showCheckEmail(document.getElementById("step-sent"), r.data.email, regForm);
         }
-        if (r.status === 429) return showError(regForm, TOO_MANY_MAILS);
+        if (r.status === 429) return showError(regForm, String(r.data.detail || "").startsWith("too many new accounts") ? "Այստեղից շատ նոր հաշիվներ են ստեղծվել։ Փորձիր մեկ ժամից։" : TOO_MANY_MAILS);
         if (r.status === 409) return showError(regForm, "Այս username-ը կամ email-ը արդեն զբաղված է։");
+        if (r.status === 422 && typeof r.data.detail === "string") return showError(regForm, r.data.detail);
         if (r.status === 422 && Array.isArray(r.data.detail)) {
           const field = r.data.detail.map((d) => d.loc && d.loc[d.loc.length - 1]).find((f) => FIELD_ERRORS[f]);
           if (field) {
@@ -263,7 +287,7 @@
       if (!pw.checkValidity()) {
         pw.setAttribute("aria-invalid", "true");
         pw.focus();
-        return showError(resetForm, "Գաղտնաբառը՝ 8–72 նիշ։");
+        return showError(resetForm, "Գաղտնաբառը՝ 8–128 նիշ։");
       }
       if (pw.value !== pw2.value) {
         pw2.setAttribute("aria-invalid", "true");
@@ -280,7 +304,8 @@
           return;
         }
         showError(resetForm, r.status === 400 || (r.status === 422 && !resetForm.dataset.token) ? BAD_LINK
-          : r.status === 422 ? "Գաղտնաբառը՝ 8–72 նիշ։" : "Չհաջողվեց պահպանել։ Փորձիր նորից։");
+          : r.status === 422 && typeof r.data.detail === "string" ? r.data.detail
+          : r.status === 422 ? "Գաղտնաբառը՝ 8–128 նիշ։" : "Չհաջողվեց պահպանել։ Փորձիր նորից։");
       } catch { showError(resetForm, NETWORK); }
       finally { busy(resetForm, false); }
     });

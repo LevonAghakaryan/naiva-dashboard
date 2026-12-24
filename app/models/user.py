@@ -46,5 +46,10 @@ class User(Base):
 
     ig_accounts: Mapped[list[IgAccount]] = relationship(back_populates="user", cascade="all, delete-orphan")
 
+    @property
+    def has_password(self) -> bool:
+        """False for Google-only / Instagram-created users ("!…" placeholders: no password ever matches)."""
+        return bool(self.password_hash) and not self.password_hash.startswith("!")
+
     def __repr__(self) -> str:
         return f"<User id={self.id} email={self.email!r}>"

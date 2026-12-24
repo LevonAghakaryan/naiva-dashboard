@@ -54,7 +54,7 @@
   <span>{{ label }}</span>
   <span class="au-pw">
     <input name="password" type="password" autocomplete="{{ autocomplete }}" required
-           {%- if autocomplete == "new-password" %} minlength="8" maxlength="72"{% endif %}>
+           {%- if autocomplete == "new-password" %} minlength="8" maxlength="128"{% endif %}>
     <button type="button" class="icon-btn" data-pw-toggle aria-label="Ցույց տալ գաղտնաբառը">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
     </button>
@@ -104,6 +104,9 @@
       {{ pw_field("Գաղտնաբառ", "current-password") }}
       <a class="au-forgot" href="/forgot-password">Մոռացե՞լ ես գաղտնաբառը</a>
       <button class="btn btn-primary au-submit" type="submit">Մուտք</button>
+      {% if passkeys_on %}<button class="btn au-passkey" type="button" data-passkey-login hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 11-5.7M17 11a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm0 6v5m0-2h2"/></svg>
+        Մուտք passkey-ով</button>{% endif %}
       <p class="au-alt">Հաշիվ չունե՞ս։ <a href="/register">Գրանցվիր</a></p>
     </form>
 
@@ -232,7 +235,7 @@
       {{ pw_field("Նոր գաղտնաբառ", "new-password", "Առնվազն 8 նիշ") }}
       <label class="au-field">
         <span>Կրկնիր գաղտնաբառը</span>
-        <input name="password2" type="password" autocomplete="new-password" required minlength="8" maxlength="72">
+        <input name="password2" type="password" autocomplete="new-password" required minlength="8" maxlength="128">
       </label>
       <button class="btn btn-primary au-submit" type="submit">Պահպանել</button>
       <p class="au-alt"><a href="/forgot-password">Նոր հղում ստանալ</a></p>
@@ -249,6 +252,7 @@
   <footer class="au-legal">{{ legal.links() }}{{ legal.cards() }}</footer>
 </main>
 
+<script src="{{ asset('js/passkeys.js') }}"></script>
 <script src="{{ asset('js/auth.js') }}"></script>
 </body>
 </html>

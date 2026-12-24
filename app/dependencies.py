@@ -49,9 +49,15 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login", auto_error=False)
 _UNAUTHORIZED = {"WWW-Authenticate": "Bearer"}
 
 
-def get_auth_service(background: BackgroundTasks, db: Session = Depends(get_db)) -> AuthService:
+def client_ip(request: Request) -> str:
+    """The real client IP (uvicorn takes it from X-Forwarded-For only when the proxy is trusted)."""
+    return request.client.host if request.client else "unknown"
+
+
+def get_auth_service(request: Request, background: BackgroundTasks, db: Session = Depends(get_db)) -> AuthService:
     # Emails go out after the response, so a slow mail server never delays the page.
-    return AuthService(AuthRepository(db), mailer=lambda mail: background.add_task(email_sender.send, mail))
+    return AuthService(AuthRepository(db), mailer=lambda mail: background.add_task(email_sender.send, mail),
+                       ip=client_ip(request), user_agent=request.headers.get("user-agent"))
 
 
 def _access_payload(token: str | None) -> dict | None:
@@ -71,14 +77,21 @@ def _resolve_payload(request: Request, bearer: str | None, db: Session) -> dict 
     main.py writes it back as a cookie."""
     if bearer:
         return _access_payload(bearer)
+    if hasattr(request.state, "auth_payload"):  # several dependencies in one request: rotate only once
+        return request.state.auth_payload
     payload = _access_payload(request.cookies.get(ACCESS_COOKIE))
     if payload is None and (refresh := request.cookies.get(REFRESH_COOKIE)):
         try:
-            token = AuthService(AuthRepository(db)).refresh(refresh)["access_token"]
+            result = AuthService(AuthRepository(db), ip=client_ip(request),
+                                 user_agent=request.headers.get("user-agent")).refresh(refresh)
         except AuthError:
-            return None
-        request.state.renewed_access_token = token
-        payload = _access_payload(token)
+            result = None
+        if result is not None:
+            request.state.renewed_access_token = result["access_token"]
+            if result.get("refresh_token"):  # rotated: the browser must keep the new one
+                request.state.renewed_refresh_token = result["refresh_token"]
+            payload = _access_payload(result["access_token"])
+    request.state.auth_payload = payload
     return payload
 
 
@@ -91,18 +104,23 @@ def get_current_token_payload(request: Request, bearer: str | None = Depends(oau
 
 
 def get_current_user(payload: dict = Depends(get_current_token_payload), db: Session = Depends(get_db)) -> User:
-    """Fresh from the DB on every request (role, is_active, 2FA state)."""
+    """Fresh from the DB on every request (role, is_active, 2FA state). An access token issued before
+    «log out everywhere» / a password change (older token_version) stops working at once."""
     user = db.get(User, int(payload["sub"]))
-    if user is None:
+    if user is None or not _version_ok(payload, user):
         raise HTTPException(401, "invalid or expired token", headers=_UNAUTHORIZED)
     return user
+
+
+def _version_ok(payload: dict, user: User) -> bool:
+    return payload.get("ver", user.token_version) == user.token_version
 
 
 def get_optional_user(request: Request, db: Session = Depends(get_db)) -> User | None:
     """For HTML pages: the logged-in, active user or None (never raises)."""
     payload = _resolve_payload(request, None, db)
     user = db.get(User, int(payload["sub"])) if payload else None
-    return user if user is not None and user.is_active else None
+    return user if user is not None and user.is_active and _version_ok(payload, user) else None
 
 
 def get_current_active_user(user: User = Depends(get_current_user)) -> User:

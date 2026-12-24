@@ -1,3 +1,7 @@
 -r requirements.txt
 pytest==9.2.0
 httpx==0.28.1
+# security checks (README «Security»): pip-audit -r requirements.txt ; bandit -r app core -ll
+pip-audit==2.10.1
+bandit==1.9.4
+fakeredis==2.42.0

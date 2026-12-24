@@ -93,9 +93,11 @@ def get_instagram_credentials() -> InstagramCredentials | None:
 
 def urllib_transport(method: str, url: str, form: dict | None, timeout: float) -> tuple[int, bytes]:
     data = urllib.parse.urlencode(form).encode() if form is not None else None
+    if not url.startswith((GRAPH_HOST + "/", "https://graph.instagram.com/", "https://api.instagram.com/")):
+        raise ValueError("refusing a non-Meta URL")  # every caller builds it from the fixed hosts above
     req = urllib.request.Request(url, data=data, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310 — Meta https hosts only
             return resp.status, resp.read()
     except urllib.error.HTTPError as e:
         return e.code, e.read()

@@ -17,6 +17,7 @@ import http.client
 import json
 import logging
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from decimal import Decimal, InvalidOperation
@@ -54,7 +55,7 @@ def _urllib_post(url: str, body: dict, timeout: float = 30) -> dict:
     req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST",
                                  headers={"Content-Type": "application/json", "Accept": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 (fixed https/http base url)
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310 — base URL checked in __init__
             return json.loads(resp.read().decode() or "{}")
     except urllib.error.HTTPError as exc:
         raise PaymentOutcomeUnknown(f"bank answered HTTP {exc.code}") from None
@@ -75,6 +76,11 @@ class AmeriaProvider:
     def __init__(self, base_url: str, client_id: str, username: str, password: str, *, lang: str = "am",
                  post: PostJson | None = None):
         self.base_url = base_url.rstrip("/")
+        parts = urllib.parse.urlsplit(self.base_url)
+        local = parts.hostname in ("localhost", "127.0.0.1", "::1", "testserver")
+        if not (parts.scheme == "https" or (parts.scheme == "http" and local)):
+            # card data and bank credentials never travel over plain http (only the local fake bank may)
+            raise PaymentProviderError("AMERIA_BASE_URL must be https://")
         self.client_id, self.username, self.password = client_id, username, password
         self.lang = lang
         self._post = post or _urllib_post

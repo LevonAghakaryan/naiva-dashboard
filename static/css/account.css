@@ -69,3 +69,9 @@
   .ac-qr-row { justify-content: center; }
   .ac-actions .btn { flex: 1; justify-content: center; }
 }
+
+/* passkeys */
+.ac-pk-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ac-pk { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--c-e5e9f0); border-radius: 12px; }
+.ac-pk span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ac-pk small { font-size: 12px; }

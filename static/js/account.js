@@ -13,7 +13,7 @@
       credentials: "same-origin",
       body: JSON.stringify(data || {}),
     });
-    if (res.status === 401 && !url.includes("/disable") && !url.includes("/password") && !url.includes("/confirm")) {
+    if (res.status === 401 && !url.includes("/disable") && !url.includes("/password") && !url.includes("/confirm") && !url.includes("/passkeys")) {
       location.assign("/login?next=/account"); // session expired
     }
     let json = {};
@@ -169,7 +169,7 @@
       code: root.dataset.totp === "on" ? pwForm.code.value.trim() || null : null,
     };
     if (!data.old_password) return showError(pwCard, "Գրիր ներկա գաղտնաբառը։");
-    if (!pwForm.new_password.checkValidity()) return showError(pwCard, "Նոր գաղտնաբառը՝ 8–72 նիշ։");
+    if (!pwForm.new_password.checkValidity()) return showError(pwCard, "Նոր գաղտնաբառը՝ 8–128 նիշ։");
     if (root.dataset.totp === "on" && !data.code) return showError(pwCard, "Գրիր 2FA կոդը։");
     await withBusy(pwForm.querySelector("[type=submit]"), async () => {
       try {
@@ -177,7 +177,9 @@
         if (!r.ok) {
           return showError(pwCard,
             r.data.detail === "invalid code" ? "2FA կոդը սխալ է։"
-            : r.status === 422 ? "Նոր գաղտնաբառը՝ 8–72 նիշ։"
+            : r.status === 422 && typeof r.data.detail === "string" ? r.data.detail
+            : r.status === 422 ? "Նոր գաղտնաբառը՝ 8–128 նիշ։"
+            : r.status === 429 ? "Շատ փորձեր։ Փորձիր մի փոքր ուշ։"
             : "Ներկա գաղտնաբառը սխալ է։");
         }
         pwForm.reset();
@@ -186,6 +188,70 @@
       } catch { showError(pwCard, NETWORK); }
     });
   });
+
+  // ---------- passkeys ----------
+  const pk = document.getElementById("pk");
+  if (pk) {
+    const list = pk.querySelector("[data-pk-list]");
+    const addForm = pk.querySelector("[data-pk-add]");
+    const openBtn = pk.querySelector("[data-pk-add-open]");
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const day = (iso) => (iso ? new Date(iso).toLocaleDateString("hy-AM") : "—");
+
+    async function loadPasskeys() {
+      const res = await fetch("/auth/passkeys", { credentials: "same-origin" });
+      if (!res.ok) return;
+      const items = await res.json();
+      list.innerHTML = items.length ? items.map((p) => `<li class="ac-pk"><span><b>${esc(p.name)}</b>
+        <small class="ac-muted">ավելացվել է ${esc(day(p.created_at))} · վերջին մուտք՝ ${esc(day(p.last_used_at))}</small></span>
+        <button class="btn btn-danger" type="button" data-pk-del="${Number(p.id)}">Հեռացնել</button></li>`).join("")
+        : '<li class="ac-muted">Դեռ passkey չունես։</li>';
+    }
+
+    if (!(window.passkeys && window.passkeys.supported)) {
+      pk.querySelector("[data-pk-unsupported]").hidden = false;
+      openBtn.hidden = true;
+    }
+    loadPasskeys();
+    openBtn.addEventListener("click", () => { addForm.hidden = false; openBtn.hidden = true; });
+    pk.querySelector("[data-pk-add-cancel]").addEventListener("click", () => {
+      addForm.hidden = true; openBtn.hidden = false; showError(pk, "");
+    });
+    addForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      showError(pk, "");
+      await withBusy(addForm.querySelector("[type=submit]"), async () => {
+        try {
+          const opts = await post("/auth/passkeys/register/options", {
+            password: addForm.password ? addForm.password.value : null,
+            code: addForm.code ? addForm.code.value.trim() : null,
+          });
+          if (!opts.ok) {
+            return showError(pk, opts.status === 429 ? "Շատ փորձեր։ Փորձիր մի փոքր ուշ։"
+              : opts.status === 401 ? (addForm.code ? "2FA կոդը սխալ է։" : "Գաղտնաբառը սխալ է։")
+              : opts.status === 400 && /2FA/.test(opts.data.detail || "") ? "Նախ միացրու 2FA-ն կամ դիր գաղտնաբառ։"
+              : opts.status === 400 ? "Այլևս passkey ավելացնել չի կարելի (առավելագույնը 10)։" : "Չհաջողվեց սկսել։");
+          }
+          let credential;
+          try { credential = await window.passkeys.create(opts.data); }
+          catch { return showError(pk, "Passkey-ը չստեղծվեց (պատուհանը փակվեց կամ սարքը մերժեց)։"); }
+          const r = await post("/auth/passkeys/register/verify", { credential, name: addForm.name.value });
+          if (!r.ok) {
+            return showError(pk, r.data.detail === "this passkey is already added"
+              ? "Այս passkey-ը արդեն ավելացված է։" : "Passkey-ը չընդունվեց։ Փորձիր նորից։");
+          }
+          addForm.reset(); addForm.hidden = true; openBtn.hidden = false;
+          loadPasskeys();
+        } catch { showError(pk, NETWORK); }
+      });
+    });
+    list.addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-pk-del]");
+      if (!btn || !confirm("Հեռացնե՞լ այս passkey-ը։")) return;
+      const res = await fetch(`/auth/passkeys/${btn.dataset.pkDel}`, { method: "DELETE", credentials: "same-origin" });
+      if (res.ok) loadPasskeys(); else showError(pk, "Չհաջողվեց հեռացնել։");
+    });
+  }
 
   // ---------- logout ----------
   document.querySelector("[data-logout]").addEventListener("click", async () => {

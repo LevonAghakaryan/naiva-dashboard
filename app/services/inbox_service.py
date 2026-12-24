@@ -101,7 +101,7 @@ class InboxService:
         more = len(rows) > limit
         rows = rows[:limit]
         last = self.repo.last_messages([c.id for c in rows])
-        rules = self.repo.rules_by_id({c.source_rule_id for c in rows if c.source_rule_id})
+        rules = self.repo.rules_by_id(self.account.id, {c.source_rule_id for c in rows if c.source_rule_id})
         items = [self._item(c, last.get(c.id), rules) for c in rows]
         nxt = _cursor(rows[-1].last_message_at, rows[-1].id) if more and rows else None
         return ConversationList(items=items, next_cursor=nxt)
@@ -129,12 +129,12 @@ class InboxService:
 
     def _detail(self, conv: Conversation) -> ConversationDetail:
         last = self.repo.last_messages([conv.id]).get(conv.id)
-        rules = self.repo.rules_by_id({conv.source_rule_id} if conv.source_rule_id else set())
+        rules = self.repo.rules_by_id(self.account.id, {conv.source_rule_id} if conv.source_rule_id else set())
         item = self._item(conv, last, rules)
         source = None
         if conv.source_rule_id or conv.source_media_id:
             rule = rules.get(conv.source_rule_id)
-            post = self.repo.get_post(conv.source_media_id)
+            post = self.repo.get_post(self.account.id, conv.source_media_id)
             source = SourceCard(
                 rule=item.source_rule, trigger_type=rule.trigger_type if rule else None,
                 comment_text=conv.source_comment_text,

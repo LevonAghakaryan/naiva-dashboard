@@ -52,8 +52,21 @@ POST /auth/password/change, /auth/logout-all → token_version += 1 (բոլոր 
 2FA միացնել. /auth/2fa/setup (QR) → /auth/2fa/confirm {code} → 10 backup code (մեկ անգամ)
 2FA անջատել. /auth/2fa/disable {password, code}
 ```
-5 անհաջող փորձ 15 րոպեում (login/IP կամ user/IP) → 429։ Limiter-ը հիշողության մեջ է (production-ում՝ Redis)։
+5 անհաջող փորձ 15 րոպեում նույն login+IP-ից (կամ 20՝ մեկ IP-ից / մեկ login-ի վրա) → 429. այդպես օտարը չի կարող «փակել» ուրիշի հաշիվը։ Գաղտնաբառի փոփոխության և 2FA-ի կոդերի համար՝ նույն սահմանը user-ի վրա։ Limiter-ը հիշողության մեջ է (production-ում՝ Redis)։
+Գաղտնաբառերը՝ **Argon2id** (հին bcrypt hash-երը աշխատում են և հաջորդ մուտքին ավտոմատ թարմացվում են)։ Արգելված են տարածված գաղտնաբառերը և username/email-ի վրա հիմնվածները (8–128 նիշ)։
 Կոդը՝ `core/security.py`, `app/services/auth_service.py`, `app/routers/auth_api.py`, `app/dependencies.py` (`get_current_user`, `require_role`), թեստերը՝ `tests/test_auth.py`։
+
+## Security
+
+Ամբողջական նկարագրությունը՝ `docs/Creatorly-Security-Report.docx`, **խնդիրների լուծման ուղեցույցը և կարևոր ֆայլերի ցանկը՝ `docs/SECURITY.md`**։ Կարճ.
+- `core/http_security.py` — ամեն պատասխանի security header-ներ (CSP առանց inline script-ի, HSTS https-ով, nosniff, frame-ancestors, Referrer/Permissions-Policy, COOP), CSRF (Sec-Fetch-Site + Origin), body-ի սահման (413)։ Inline `<script>` և արտաքին CDN script **չգրել** (CSP-ն կարգելի). JS-ը՝ `static/js/`, գրադարանները՝ `static/vendor/`։
+- `ENVIRONMENT=production` → հավելվածը չի սկսվում վտանգավոր կարգավորումներով (`Settings.production_problems()`), Swagger-ը անջատված է, cookie-ները՝ Secure, կեղծ բանկը՝ 404։
+- JWT-ն ունի `iss`/`aud`/`nbf`/`jti` և `ver` (logout-all / գաղտնաբառի փոփոխություն → հին access token-ները անմիջապես անվավեր են)։
+- Media proxy-ն (`media_service.py`) նկար է բերում միայն Meta-ի CDN-ից https-ով (SSRF)։
+- Refresh token-ների rotation (`refresh_tokens` աղյուսակ). գողացված token-ի կրկնակի օգտագործում → session-ը փակվում է։ Logout-ը սերվերում է փակում։
+- Passkey-ներ (`app/services/passkey_service.py`, `static/js/passkeys.js`)՝ մուտք առանց գաղտնաբառի և 2FA կոդի։
+- Անվտանգության log՝ `data/logs/security.log` (`core/audit.py`)։ CI՝ `.github/workflows/security.yml`, `codeql.yml`, Dependabot։
+- Ստուգումներ. `.venv\Scripts\python.exe -m pip_audit -r requirements.txt` · `.venv\Scripts\python.exe -m bandit -r app core -ll` · թեստերը՝ `tests/test_security.py`։
 
 ## Email
 

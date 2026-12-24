@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.security import OAuth2PasswordRequestForm
 
-from app.auth_cookies import TWO_FA_COOKIE, clear_2fa_cookie, clear_auth_cookies, set_auth_cookies
+from app.auth_cookies import REFRESH_COOKIE, TWO_FA_COOKIE, clear_2fa_cookie, clear_auth_cookies, set_auth_cookies
 from app.dependencies import get_auth_service, get_current_active_user
 from app.models import User
 from app.schemas.auth import (
@@ -92,7 +92,16 @@ def login_2fa(request: Request, body: Login2faIn, service: AuthService = Depends
 
 @router.post("/refresh", response_model=AccessToken)
 def refresh(body: RefreshIn, service: AuthService = Depends(get_auth_service)):
+    """Rotation: answers a new refresh_token too, and the one sent stops working. Sending a spent one
+    again (a stolen copy) ends that login session for everyone holding it."""
     return service.refresh(body.refresh_token)
+
+
+@router.post("/logout", response_model=OkOut)
+def logout(body: RefreshIn, service: AuthService = Depends(get_auth_service)):
+    """API clients: ends this login session on the server (the refresh token and its successors)."""
+    service.logout(body.refresh_token)
+    return OkOut()
 
 
 @router.get("/me", response_model=MeOut)
@@ -171,7 +180,9 @@ def web_login_2fa(request: Request, body: WebLogin2faIn, response: Response,
 
 
 @web_router.post("/logout", response_model=OkOut)
-def web_logout(response: Response):
+def web_logout(request: Request, response: Response, service: AuthService = Depends(get_auth_service)):
+    """Revoked on the server too: a copied refresh cookie stops working."""
+    service.logout(request.cookies.get(REFRESH_COOKIE))
     clear_auth_cookies(response)
     return OkOut()
 

@@ -114,7 +114,7 @@
         <p class="ac-muted">Փոխելուց հետո մյուս բոլոր սարքերից դուրս կգաս։</p>
       </div>
     </div>
-    {% if not u.password_hash.startswith("$2") %}{# Google-only: no password to type as «current» #}
+    {% if not u.has_password %}{# Google-only: no password to type as «current» #}
     <p class="ac-muted">Դու մտնում ես Google-ով և գաղտնաբառ չունես։ Եթե ուզում ես մտնել նաև գաղտնաբառով, դիր այն
       <a href="/forgot-password">«Մոռացե՞լ ես գաղտնաբառը»</a> էջով. հղումը կգա {{ u.email }} հասցեին։</p>
     {% else %}
@@ -122,12 +122,39 @@
     <p class="ac-ok" data-pw-ok hidden>✓ Գաղտնաբառը փոխված է։</p>
     <form class="ac-inline ac-grid" data-pw-form novalidate>
       <label class="ac-field"><span>Ներկա գաղտնաբառ</span><input name="old_password" type="password" autocomplete="current-password" required></label>
-      <label class="ac-field"><span>Նոր գաղտնաբառ</span><input name="new_password" type="password" autocomplete="new-password" minlength="8" maxlength="72" required><small>Առնվազն 8 նիշ</small></label>
+      <label class="ac-field"><span>Նոր գաղտնաբառ</span><input name="new_password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required><small>Առնվազն 8 նիշ</small></label>
       <label class="ac-field" data-pw-code {% if not u.totp_enabled %}hidden{% endif %}><span>2FA կոդ</span><input name="code" autocomplete="one-time-code" maxlength="9"></label>
       <div class="ac-actions"><button class="btn btn-primary" type="submit">Փոխել գաղտնաբառը</button></div>
     </form>
     {% endif %}
   </section>
+
+  {# ---------- passkeys ---------- #}
+  {% if passkeys_on %}
+  <section class="card ac-card" id="pk" aria-labelledby="pk-title">
+    <div class="ac-card-head">
+      <div class="ac-ic tint tint-blue" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 11-5.7M17 11a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm0 6v5m0-2h2"/></svg>
+      </div>
+      <div>
+        <h2 id="pk-title">Passkey-ներ</h2>
+        <p class="ac-muted">Մուտք մատնահետքով, դեմքով կամ հեռախոսի PIN-ով՝ առանց գաղտնաբառի և 2FA կոդի։ Կեղծ կայքերում չի աշխատում։</p>
+      </div>
+    </div>
+    <div class="alert ac-err" role="alert" hidden></div>
+    <p class="ac-muted" data-pk-unsupported hidden>Այս browser-ը passkey չի աջակցում (կամ կայքը բացված է առանց https-ի)։</p>
+    <ul class="ac-pk-list" data-pk-list></ul>
+    <div class="ac-actions"><button class="btn btn-primary" type="button" data-pk-add-open>Ավելացնել passkey</button></div>
+    <form class="ac-inline ac-grid" data-pk-add hidden novalidate>
+      <label class="ac-field"><span>Անուն (օր.՝ iPhone)</span><input name="name" maxlength="64" value="Passkey"></label>
+      {% if u.has_password %}<label class="ac-field"><span>Գաղտնաբառ (հաստատման համար)</span><input name="password" type="password" autocomplete="current-password" required></label>
+      {% elif u.totp_enabled %}<label class="ac-field"><span>2FA կոդ</span><input name="code" autocomplete="one-time-code" maxlength="9" required></label>
+      {% else %}<p class="ac-muted">Passkey ավելացնելու համար նախ միացրու 2FA-ն կամ դիր գաղտնաբառ (<a href="/forgot-password">«Մոռացե՞լ ես գաղտնաբառը»</a>)։ Այդպես գողացված session-ով ոչ ոք չի կարող իր passkey-ը կցել քո հաշվին։</p>{% endif %}
+      <div class="ac-actions"><button class="btn btn-primary" type="submit">Շարունակել</button>
+        <button class="btn" type="button" data-pk-add-cancel>Չեղարկել</button></div>
+    </form>
+  </section>
+  {% endif %}
 
   {# ---------- sessions ---------- #}
   <section class="card ac-card" aria-labelledby="ses-title">
@@ -149,5 +176,6 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ asset('js/passkeys.js') }}"></script>
 <script src="{{ asset('js/account.js') }}"></script>
 {% endblock %}

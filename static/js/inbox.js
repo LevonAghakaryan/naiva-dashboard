@@ -68,7 +68,7 @@
     return (parts.length > 1 ? parts[0][0] + parts[1][0] : parts[0].slice(0, 2)).toUpperCase();
   };
   const avatar = (c) => `<span class="av av-${(c.id % 7) + 1}" aria-hidden="true">${esc(initials(c.name))}${
-    c.avatar_url ? `<img onerror="this.remove()" src="${esc(c.avatar_url)}" alt="" loading="lazy">` : ""}</span>`;
+    c.avatar_url ? `<img data-hide-broken src="${esc(c.avatar_url)}" alt="" loading="lazy">` : ""}</span>`;
 
   const parse = (iso) => new Date(iso); // naive server times are read as local time
   const pad = (n) => String(n).padStart(2, "0");
@@ -334,7 +334,7 @@
     const what = s.trigger_type === "story_reply" ? "Պատասխան story-ին" : s.trigger_type === "dm_keyword" ? "Դիրեքթ նամակ"
       : `Քոմենթ ${s.media_type === "reels" ? "Reels" : "փոստ"}-ի տակ`;
     return `<button type="button" class="src" data-act="rule" data-rule="${s.rule ? s.rule.id : ""}" aria-label="Բացել ավտոմատացումը">
-      <span class="src-thumb">${s.media_thumb ? `<img onerror="this.remove()" src="${esc(s.media_thumb)}" alt="" loading="lazy">` : ""}${s.media_type === "reels" ? '<span class="play">▶</span>' : ""}</span>
+      <span class="src-thumb">${s.media_thumb ? `<img data-hide-broken src="${esc(s.media_thumb)}" alt="" loading="lazy">` : ""}${s.media_type === "reels" ? '<span class="play">▶</span>' : ""}</span>
       <span class="src-main"><span class="src-what">💬 ${what}${s.comment_text ? `․ "${esc(s.comment_text)}"` : ""}</span>
         ${s.rule ? `<span class="src-rule ell">✦ ${esc(s.rule.name)}</span>` : ""}</span></button>`;
   }
@@ -354,7 +354,7 @@
       return m.attachment_url ? `<a class="file" href="${esc(m.attachment_url)}" target="_blank" rel="noopener">${inner}</a>` : `<div class="file">${inner}</div>`;
     }
     if (m.type === "image" && m.attachment_url) {
-      return `<button type="button" class="img-msg" data-act="zoom" data-src="${esc(m.attachment_url)}" aria-label="Մեծացնել նկարը"><img onerror="this.remove()" src="${esc(m.attachment_url)}" alt="" loading="lazy"></button>`;
+      return `<button type="button" class="img-msg" data-act="zoom" data-src="${esc(m.attachment_url)}" aria-label="Մեծացնել նկարը"><img data-hide-broken src="${esc(m.attachment_url)}" alt="" loading="lazy"></button>`;
     }
     // A message Instagram sends without text (like, sticker, reaction…) — never an empty bubble.
     const text = m.body ? `<div class="bub">${esc(m.body)}</div>` : '<div class="bub is-empty">Չաջակցվող հաղորդագրություն</div>';

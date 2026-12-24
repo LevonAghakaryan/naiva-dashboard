@@ -48,13 +48,17 @@ class InboxRepository:
         rows = self.db.scalars(select(Message).join(newest, Message.id == newest.c.mid))
         return {m.conversation_id: m for m in rows}
 
-    def rules_by_id(self, ids: set[int]) -> dict[int, BotRule]:
+    def rules_by_id(self, account_id: int, ids: set[int]) -> dict[int, BotRule]:
+        """Only this account's rules, even if a stored id pointed elsewhere."""
         if not ids:
             return {}
-        return {r.id: r for r in self.db.scalars(select(BotRule).where(BotRule.id.in_(ids)))}
+        return {r.id: r for r in self.db.scalars(
+            select(BotRule).where(BotRule.id.in_(ids), BotRule.ig_account_id == account_id))}
 
-    def get_post(self, post_id: int | None) -> Post | None:
-        return self.db.get(Post, post_id) if post_id else None
+    def get_post(self, account_id: int, post_id: int | None) -> Post | None:
+        if not post_id:
+            return None
+        return self.db.scalar(select(Post).where(Post.id == post_id, Post.ig_account_id == account_id))
 
     # ---------- messages ----------
     def list_messages(self, conv_id: int, before_id: int | None, limit: int) -> list[Message]:

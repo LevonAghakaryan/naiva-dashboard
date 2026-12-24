@@ -114,7 +114,7 @@ def _get(our_ig_user_id: str, access_token: str, username: str, after: str | Non
     fields = f"business_discovery.username({username}){{{PROFILE_FIELDS},{media}{{{MEDIA_FIELDS}}}}}"
     query = urllib.parse.urlencode({"fields": fields, "access_token": access_token})
     url = f"https://graph.facebook.com/{settings.graph_api_version}/{our_ig_user_id}?{query}"
-    with urllib.request.urlopen(url, timeout=timeout) as resp:
+    with urllib.request.urlopen(url, timeout=timeout) as resp:  # nosec B310 — fixed https graph.facebook.com
         return json.loads(resp.read().decode("utf-8"))
 
 

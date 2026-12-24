@@ -80,12 +80,5 @@
 {% if account %}<script src="{{ asset('js/bots.js') }}"></script>
 <script src="{{ asset('js/chat-finance.js') }}"></script>
 <script src="{{ asset('js/inbox.js') }}"></script>{% endif %}
-<script>
-  /* tabs work even without an account */
-  (function () {
-    const ib = document.getElementById("ib");
-    if (ib.dataset.account === "1") return; // inbox.js owns the tabs
-    ib.querySelectorAll("[data-tab]").forEach((b) => b.disabled = b.dataset.tab !== "inbox");
-  })();
-</script>
+<script src="{{ asset('js/inbox-tabs.js') }}"></script>
 {% endblock %}

@@ -5,7 +5,7 @@ from datetime import datetime
 from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
-from app.models import BackupCode, EmailToken, User
+from app.models import BackupCode, EmailToken, Passkey, RefreshToken, User
 
 
 class AuthRepository:
@@ -61,6 +61,41 @@ class AuthRepository:
         self.db.execute(update(EmailToken).where(
             EmailToken.user_id == user_id, EmailToken.purpose == purpose, EmailToken.used_at.is_(None),
         ).values(used_at=datetime.now()))
+
+    # ---------- refresh tokens (rotation; only the SHA-256 of the jti is stored)
+    def add_refresh(self, row: RefreshToken) -> None:
+        self.db.add(row)
+
+    def get_refresh(self, jti_hash: str) -> RefreshToken | None:
+        return self.db.scalar(select(RefreshToken).where(RefreshToken.jti_hash == jti_hash))
+
+    def revoke_family(self, family: str) -> None:
+        self.db.execute(update(RefreshToken).where(
+            RefreshToken.family == family, RefreshToken.revoked_at.is_(None)).values(revoked_at=datetime.now()))
+
+    def revoke_all_refresh(self, user_id: int) -> None:
+        self.db.execute(update(RefreshToken).where(
+            RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None)).values(revoked_at=datetime.now()))
+
+    def delete_expired_refresh(self, user_id: int) -> None:
+        self.db.execute(delete(RefreshToken).where(
+            RefreshToken.user_id == user_id, RefreshToken.expires_at < datetime.now()))
+
+    # ---------- passkeys
+    def passkeys(self, user_id: int) -> list[Passkey]:
+        return list(self.db.scalars(select(Passkey).where(Passkey.user_id == user_id).order_by(Passkey.id)))
+
+    def get_passkey(self, user_id: int, passkey_id: int) -> Passkey | None:
+        return self.db.scalar(select(Passkey).where(Passkey.user_id == user_id, Passkey.id == passkey_id))
+
+    def passkey_by_credential(self, credential_id: str) -> Passkey | None:
+        return self.db.scalar(select(Passkey).where(Passkey.credential_id == credential_id))
+
+    def add_passkey(self, passkey: Passkey) -> None:
+        self.db.add(passkey)
+
+    def delete(self, obj) -> None:
+        self.db.delete(obj)
 
     def commit(self) -> None:
         self.db.commit()

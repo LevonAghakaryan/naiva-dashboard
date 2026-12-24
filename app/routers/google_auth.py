@@ -21,6 +21,7 @@ from app.integrations import google_oauth
 from app.integrations.google_oauth import GoogleError
 from app.services.auth_service import GOOGLE_UNVERIFIED, AuthConflict, AuthError, AuthService
 from core.config import settings
+from core.urls import quote_next, safe_next
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth/google", tags=["auth"], include_in_schema=False)
@@ -30,8 +31,7 @@ FLOW_MAX_AGE = 600  # seconds to finish Google's screen
 COOKIE_PATH = "/auth/google"
 
 
-def _safe_next(url: str | None) -> str:
-    return url if url and url.startswith("/") and not url.startswith("//") and "\\" not in url else "/home"
+_safe_next = safe_next  # only same-site paths (core/urls.py)
 
 
 def _pack(flow: dict) -> str:
@@ -48,7 +48,7 @@ def _unpack(value: str | None) -> dict:
 
 
 def _to_login(reason: str, next_url: str = "/home") -> RedirectResponse:
-    resp = RedirectResponse(f"/login?google={reason}&next={next_url}", status_code=303)
+    resp = RedirectResponse(f"/login?google={reason}&next={quote_next(_safe_next(next_url))}", status_code=303)
     resp.delete_cookie(FLOW_COOKIE, path=COOKIE_PATH)
     return resp
 
@@ -61,7 +61,7 @@ def google_login(next: str | None = None):
             "verifier": secrets.token_urlsafe(64), "next": _safe_next(next)}
     resp = RedirectResponse(google_oauth.authorize_url(flow["state"], flow["nonce"], flow["verifier"]), status_code=303)
     resp.set_cookie(FLOW_COOKIE, _pack(flow), max_age=FLOW_MAX_AGE, httponly=True, samesite="lax",
-                    secure=settings.google_redirect_uri.startswith("https://"), path=COOKIE_PATH)
+                    secure=settings.cookie_secure or settings.google_redirect_uri.startswith("https://"), path=COOKIE_PATH)
     return resp
 
 

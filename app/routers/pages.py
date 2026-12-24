@@ -13,6 +13,7 @@ from app.repositories.billing_repository import BillingRepository
 from app.services.auth_service import AuthError, AuthService
 from app.services.billing_service import BillingService, BillingUnavailable
 from core.config import BASE_DIR, settings
+from core.urls import quote_next, safe_next
 
 router = APIRouter(include_in_schema=False)
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
@@ -32,6 +33,7 @@ templates.env.globals["asset"] = asset
 
 def _page_context(account: IgAccount | None, active: str, user: User | None = None) -> dict:
     return {
+        "passkeys_on": settings.passkeys_enabled,
         "app_name": settings.app_name,
         "active": active,
         "account": account,
@@ -43,9 +45,7 @@ def _page_context(account: IgAccount | None, active: str, user: User | None = No
     }
 
 
-def _safe_next(url: str | None) -> str:
-    """Only same-site paths, so ?next= can't send the user to another site after login."""
-    return url if url and url.startswith("/") and not url.startswith("//") and "\\" not in url else "/home"
+_safe_next = safe_next  # only same-site paths (core/urls.py)
 
 
 @router.get("/")
@@ -67,7 +67,7 @@ def login_page(request: Request, next: str | None = None, google: str | None = N
         return RedirectResponse(_safe_next(next), status_code=303)
     return templates.TemplateResponse(request, "auth.html", {
         "app_name": settings.app_name, "mode": "login", "next_url": _safe_next(next),
-        "google_on": settings.google_configured, "google": google if google in GOOGLE_STATUSES else None})
+        "google_on": settings.google_configured, "passkeys_on": settings.passkeys_enabled, "google": google if google in GOOGLE_STATUSES else None})
 
 
 @router.get("/register")
@@ -111,7 +111,7 @@ def reset_password_page(request: Request, token: str = ""):
 def _app_page(request: Request, template: str, active: str, user: User | None, db: Session):
     """Every app page needs a login. Without Instagram it still renders (zeros + «Connect Instagram»)."""
     if user is None:
-        return RedirectResponse(f"/login?next={request.url.path}", status_code=303)
+        return RedirectResponse(f"/login?next={quote_next(request.url.path)}", status_code=303)
     return templates.TemplateResponse(request, template, _page_context(user_ig_account(db, user), active, user))
 
 

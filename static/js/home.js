@@ -201,9 +201,10 @@
       const title = (p.caption || "").split("\n")[0].trim() || TYPE[p.type];
       const type = TYPE[p.type] || p.type;
       const date = fmt.dayMonth(p.posted_at);
-      const bg = p.thumbnail_url ? `background-image:url('${encodeURI(p.thumbnail_url)}')` : `background:${GRADS[i % GRADS.length]}`;
-      const tag = p.permalink ? "a" : "div";
-      const href = p.permalink ? ` href="${esc(p.permalink)}" target="_blank" rel="noopener"` : "";
+      const thumb = fmt.safeUrl(p.thumbnail_url), link = fmt.safeUrl(p.permalink);
+      const bg = thumb ? `background-image:url('${esc(fmt.cssUrl(thumb))}')` : `background:${GRADS[i % GRADS.length]}`;
+      const tag = link ? "a" : "div";
+      const href = link ? ` href="${esc(link)}" target="_blank" rel="noopener noreferrer"` : "";
       const aria = `${title}, ${type}, ${date}, views ${fmt.compact(p.views)}, likes ${fmt.compact(p.likes)}`;
       return `<${tag}${href} class="post" aria-label="${esc(aria)}">
         <span class="thumb" style="${bg}"><span class="thumb-b">${svgIcon(ICON[p.type] || ICON.post, 14)}</span></span>

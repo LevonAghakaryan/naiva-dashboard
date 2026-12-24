@@ -79,7 +79,7 @@ def login(user: User | None = Depends(get_optional_user)):
     resp = RedirectResponse(InstagramClient.authorize_url(state), status_code=303)
     resp.set_cookie(
         STATE_COOKIE, state, max_age=STATE_MAX_AGE, httponly=True, samesite="lax",
-        secure=settings.instagram_redirect_uri.startswith("https://"), path="/auth/instagram",
+        secure=settings.cookie_secure or settings.instagram_redirect_uri.startswith("https://"), path="/auth/instagram",
     )
     return resp
 

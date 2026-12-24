@@ -36,7 +36,7 @@ OUTCOMES = {
 
 
 def _enabled() -> None:
-    if not settings.ameria_fake:
+    if not settings.ameria_fake or settings.is_production:  # never on the live server
         raise HTTPException(404)
 
 

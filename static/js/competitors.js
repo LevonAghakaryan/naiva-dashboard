@@ -55,7 +55,7 @@
 
   function avatar(p, size) {
     const img = p.avatar_url
-      ? `<img src="${esc(p.avatar_url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`
+      ? `<img src="${esc(p.avatar_url)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-hide-broken>`
       : "";
     return `<span class="av" style="--c:${p.color};--s:${size}px" aria-hidden="true">${esc(initial(p))}${img}</span>`;
   }
@@ -341,7 +341,7 @@
     const c = state.collab;
     if (!c || c.id !== p.id) return "";
     const what = p.type === "reels" ? "video-ն" : "փոստը";
-    const link = p.permalink ? `<a href="${esc(p.permalink)}" target="_blank" rel="noopener">Բացել Instagram-ում ${svg("ext")}</a>` : "";
+    const link = fmt.safeUrl(p.permalink) ? `<a href="${esc(fmt.safeUrl(p.permalink))}" target="_blank" rel="noopener">Բացել Instagram-ում ${svg("ext")}</a>` : "";
     const field = (k, name, icon, ig) => `<label class="cb-f"><span>${svg(icon)}${name}</span>
         <input type="number" inputmode="numeric" min="0" step="1" data-cb="${k}" data-fk="cbf-${k}" value="${esc(c[k])}" placeholder="${ig == null ? "—" : ig}">
         <small>Instagram՝ ${ig == null ? "չի տալիս" : fmt.full(ig)}</small></label>`;
@@ -445,7 +445,7 @@
       const title = (p.caption || "").split("\n")[0].trim() || "Առանց նկարագրության";
       const likes = p.likes == null ? `<span title="Likes-ը թաքցված է">—</span>` : fmt.compact(p.likes);
       return `<li class="p-item${p.is_collab ? " is-collab" : ""}">
-        <span class="thumb" style="--c:${p.color}">${p.image_url ? `<img src="${esc(p.image_url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
+        <span class="thumb" style="--c:${p.color}">${p.image_url ? `<img src="${esc(p.image_url)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-hide-broken>` : ""}
           <span class="tb" aria-hidden="true">${svg(p.type)}</span></span>
         <div class="p-main">
           <span class="p-title ell" title="${esc(title)}">${esc(title)}</span>
@@ -457,7 +457,7 @@
             <span class="v-d${on("views")}" aria-label="Views">${svg("eye")}${p.views == null ? "—" : fmt.compact(p.views)}</span>
         </span>
         <span class="p-views"><b class="num">${p.views == null ? "—" : fmt.compact(p.views)}</b><span>Views</span></span>
-        ${p.permalink ? `<a class="ext" href="${esc(p.permalink)}" target="_blank" rel="noopener" aria-label="Բացել փոստը Instagram-ում">${svg("ext")}</a>` : "<span></span>"}
+        ${fmt.safeUrl(p.permalink) ? `<a class="ext" href="${esc(fmt.safeUrl(p.permalink))}" target="_blank" rel="noopener" aria-label="Բացել փոստը Instagram-ում">${svg("ext")}</a>` : "<span></span>"}
         ${collabPanel(p)}
       </li>`;
     }).join("");

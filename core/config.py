@@ -1,6 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, urlsplit
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -15,9 +15,17 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "Creatorly"
+    # development | production. production refuses to start with unsafe settings (see production_problems)
+    environment: str = "development"
     debug: bool = False
     host: str = "127.0.0.1"
     port: int = 8000
+    # Reverse proxies whose X-Forwarded-For / -Proto are trusted (cloudflared runs on the same machine).
+    forwarded_allow_ips: str = "127.0.0.1"
+    # Host headers the app answers to, comma-separated. Empty = the host of PUBLIC_BASE_URL in production,
+    # anything in development.
+    allowed_hosts: str = ""
+    max_body_bytes: int = 2 * 1024 * 1024  # requests with a bigger body are refused (413)
 
     db_host: str = "127.0.0.1"
     db_port: int = 3306
@@ -38,10 +46,20 @@ class Settings(BaseSettings):
     two_fa_token_expire_minutes: int = 5
     totp_issuer: str = "Creatorly"
     totp_encryption_key: str = ""
-    # Web pages keep the tokens in httpOnly cookies (JS can't read them). True behind HTTPS.
+    jwt_issuer: str = "creatorly"
+    jwt_audience: str = "creatorly-web"
+    # Web pages keep the tokens in httpOnly cookies (JS can't read them). Always on when
+    # PUBLIC_BASE_URL is https (see cookie_secure).
     auth_cookie_secure: bool = False
-    login_max_failures: int = 5  # failed /auth/login(/2fa) attempts per user and per IP …
+    login_max_failures: int = 5  # failed /auth/login(/2fa) attempts per login+IP (×4 per IP, ×4 per login) …
     login_failure_window_minutes: int = 15  # … within this window → 429
+    registrations_per_ip_hour: int = 10  # new accounts from one IP per hour
+    security_log_file: bool = True  # data/logs/security.log (core/audit.py)
+    # Login limiter storage: empty = this process's memory (one server process); redis://host:6379/0 when
+    # several workers or servers run (they then share the counters).
+    redis_url: str = ""
+    # Passkeys (WebAuthn): the site's domain and its https origin come from PUBLIC_BASE_URL.
+    passkeys_enabled: bool = True
 
     # Email (verification after registration, password reset). README «Email».
     # Links in emails start with this (live: https://your-domain).
@@ -123,6 +141,57 @@ class Settings(BaseSettings):
     company_phone: str = "+374 00 000 000"
     company_email: str = "support@example.com"
     company_hours: str = "Երկ–Ուրբ, 10:00–19:00"
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment.strip().lower() in ("production", "prod", "live")
+
+    @property
+    def cookie_secure(self) -> bool:
+        return self.auth_cookie_secure or self.is_production or self.public_base_url.startswith("https://")
+
+    @property
+    def public_origin(self) -> str:
+        """scheme://host[:port] of PUBLIC_BASE_URL (CSRF origin check, CSP)."""
+        u = urlsplit(self.public_base_url.strip())
+        return f"{u.scheme}://{u.netloc}".lower() if u.scheme and u.netloc else ""
+
+    @property
+    def allowed_host_list(self) -> list[str]:
+        hosts = [h.strip().lower() for h in self.allowed_hosts.split(",") if h.strip()]
+        if hosts:
+            return hosts
+        if self.is_production and (host := urlsplit(self.public_base_url).hostname):
+            return [host.lower()]
+        return ["*"]
+
+    def production_problems(self) -> list[str]:
+        """Settings that must never reach the live server. Checked at startup when ENVIRONMENT=production."""
+        problems = []
+        if self.debug:
+            problems.append("DEBUG must be false")
+        if self.ameria_fake:
+            problems.append("AMERIA_FAKE must be false (the fake bank would give plans away for free)")
+        if not self.public_base_url.startswith("https://"):
+            problems.append("PUBLIC_BASE_URL must be https://")
+        if not self.google_redirect_uri.startswith("https://") and self.google_configured:
+            problems.append("GOOGLE_REDIRECT_URI must be https://")
+        if not self.instagram_redirect_uri.startswith("https://") and self.instagram_configured:
+            problems.append("INSTAGRAM_REDIRECT_URI must be https://")
+        for name in ("encryption_key", "totp_encryption_key"):
+            if not getattr(self, name):
+                problems.append(f"{name.upper()} must be set")
+        if self.encryption_key and self.encryption_key == self.totp_encryption_key:
+            problems.append("ENCRYPTION_KEY and TOTP_ENCRYPTION_KEY must be different keys")
+        if self.email_backend not in ("smtp", "resend"):
+            problems.append("EMAIL_BACKEND must be smtp or resend")
+        if self.email_backend == "smtp" and not self.smtp_starttls and self.smtp_port != 465:
+            problems.append("SMTP needs SMTP_STARTTLS=true (or port 465) so mail isn't sent in clear text")
+        if self.db_user == "root" and not self.database_url:
+            problems.append("DB_USER must not be root (create a user with rights on this database only)")
+        if self.instagram_configured and not self.meta_webhook_verify_token:
+            problems.append("META_WEBHOOK_VERIFY_TOKEN must be set")
+        return problems
 
     @property
     def company_placeholder(self) -> bool:

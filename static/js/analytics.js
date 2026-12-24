@@ -541,7 +541,7 @@
         <div class="thumb2" style="--tg:linear-gradient(160deg, ${g[0]}, ${g[1]})">${thumb}<span class="tt">${svg(p.type)}</span></div>
         <div class="pr-main">
           <div class="pr-top">
-            <span class="pr-title" title="${title}">${p.permalink ? `<a href="${esc(p.permalink)}" target="_blank" rel="noopener">${title}</a>` : title}</span>
+            <span class="pr-title" title="${title}">${fmt.safeUrl(p.permalink) ? `<a href="${esc(fmt.safeUrl(p.permalink))}" target="_blank" rel="noopener">${title}</a>` : title}</span>
             <span class="pr-meta"><span class="tpill ${p.type}">${TYPE_LABEL[p.type]}</span> · ${ago(p.posted_at)}</span>
           </div>
           <div class="pr-stats">

@@ -25,7 +25,7 @@ _lock = threading.Lock()  # one processor at a time (request background task vs.
 
 def signature_ok(raw: bytes, header: str | None, secret: str | None = None) -> bool:
     secret = settings.meta_app_secret if secret is None else secret
-    if not secret or not header or not header.startswith("sha256="):
+    if not secret or not header or not header.startswith("sha256=") or len(header) != 71:
         return False
     expected = hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
     return hmac.compare_digest(expected, header.removeprefix("sha256="))
@@ -33,7 +33,7 @@ def signature_ok(raw: bytes, header: str | None, secret: str | None = None) -> b
 
 def _key(*parts) -> str:
     key = ":".join(str(p) for p in parts)
-    return key if len(key) <= 180 else parts[0] + ":" + hashlib.sha1(key.encode()).hexdigest()
+    return key if len(key) <= 180 else parts[0] + ":" + hashlib.sha256(key.encode()).hexdigest()
 
 
 def split_events(body: dict) -> list[tuple[str, dict]]:

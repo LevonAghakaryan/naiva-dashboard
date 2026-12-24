@@ -36,6 +36,14 @@ def act_as(app, db, user=None):
 
 @pytest.fixture(autouse=True)
 def _settings(monkeypatch):
+    from app.services.auth_service import reset_limiters
+    from core import security
+    # cheap Argon2 for speed (the real cost is checked in test_security.py)
+    monkeypatch.setattr(security, "ARGON2_TIME_COST", 1)
+    monkeypatch.setattr(security, "ARGON2_MEMORY_KIB", 8)
+    monkeypatch.setattr(security, "BCRYPT_ROUNDS", 4)
+    reset_limiters()
+    monkeypatch.setattr(settings, "security_log_file", False)  # never write data/logs from tests
     monkeypatch.setattr(settings, "encryption_key", Fernet.generate_key().decode())
     monkeypatch.setattr(settings, "meta_app_id", "app-id-1")
     monkeypatch.setattr(settings, "meta_app_secret", "APP-SECRET-xyz")

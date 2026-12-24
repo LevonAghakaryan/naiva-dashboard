@@ -11,6 +11,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from app.integrations.instagram_graph import InstagramClient, InstagramError
 from app.integrations.instagram_messenger import messenger_for
@@ -32,11 +33,43 @@ def thumb_url(post: Post | None) -> str | None:
     return f"/api/media/{post.id}/thumb"
 
 
+# SSRF guard: the server only fetches pictures from Meta's CDNs over https. A stored URL pointing anywhere
+# else (http://127.0.0.1:3306, the cloud metadata address, file:///…) is never requested.
+ALLOWED_HOST_SUFFIXES = (".cdninstagram.com", ".fbcdn.net", ".fbsbx.com")
+IMAGE_TYPES = ("image/jpeg", "image/png", "image/webp", "image/gif", "image/heic", "image/avif")
+
+
+def allowed_image_url(url: str | None) -> bool:
+    if not url or len(url) > 4096:
+        return False
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return False
+    host = (parts.hostname or "").lower()
+    return parts.scheme == "https" and not parts.username and parts.port in (None, 443) and \
+        any(host.endswith(s) for s in ALLOWED_HOST_SUFFIXES)
+
+
+class _SameRulesRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect is followed only to another allowed CDN address."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not allowed_image_url(newurl):
+            return None
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_opener = urllib.request.build_opener(_SameRulesRedirect)
+
+
 def _download(url: str) -> bytes | None:
+    if not allowed_image_url(url):
+        return None
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=15) as r:
-            if not (r.headers.get("Content-Type") or "").startswith("image/"):
+        with _opener.open(req, timeout=15) as r:  # noqa: S310 — https + Meta CDN only (allowed_image_url)
+            if (r.headers.get("Content-Type") or "").split(";")[0].strip().lower() not in IMAGE_TYPES:
                 return None
             data = r.read(MAX_BYTES + 1)
             return data if len(data) <= MAX_BYTES else None
