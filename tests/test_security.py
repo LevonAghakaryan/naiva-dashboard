@@ -204,7 +204,9 @@ def test_same_ip_same_login_is_blocked(client):
     assert login(client).status_code == 429
 
 
-def test_login_lockout_is_per_ip(db, monkeypatch):
+def test_login_lockout_is_per_ip(db, monkeypatch, jwt_keys):
+    monkeypatch.setattr(settings, "auth_private_key_path", jwt_keys[0])
+    monkeypatch.setattr(settings, "auth_public_key_path", jwt_keys[1])
     from app.repositories.auth_repository import AuthRepository
     from app.services.auth_service import AuthError, AuthService, TooManyAttempts
     monkeypatch.setattr(settings, "require_email_verification", False)
@@ -322,7 +324,9 @@ def test_chunked_body_too_large_is_413(client):
     assert r.status_code == 413
 
 
-def test_reset_password_lifts_the_strict_lock(db, monkeypatch):
+def test_reset_password_lifts_the_strict_lock(db, monkeypatch, jwt_keys):
+    monkeypatch.setattr(settings, "auth_private_key_path", jwt_keys[0])
+    monkeypatch.setattr(settings, "auth_public_key_path", jwt_keys[1])
     from app.repositories.auth_repository import AuthRepository
     from app.services import auth_service as svc
     monkeypatch.setattr(settings, "require_email_verification", False)

@@ -59,7 +59,7 @@ class Settings(BaseSettings):
     # several workers or servers run (they then share the counters).
     redis_url: str = ""
     # Passkeys (WebAuthn): the site's domain and its https origin come from PUBLIC_BASE_URL.
-    passkeys_enabled: bool = True
+    passkeys_enabled: bool = False  # off: no UI, endpoints answer 404
 
     # Email (verification after registration, password reset). README «Email».
     # Links in emails start with this (live: https://your-domain).

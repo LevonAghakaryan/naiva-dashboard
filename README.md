@@ -64,7 +64,7 @@ POST /auth/password/change, /auth/logout-all → token_version += 1 (բոլոր 
 - JWT-ն ունի `iss`/`aud`/`nbf`/`jti` և `ver` (logout-all / գաղտնաբառի փոփոխություն → հին access token-ները անմիջապես անվավեր են)։
 - Media proxy-ն (`media_service.py`) նկար է բերում միայն Meta-ի CDN-ից https-ով (SSRF)։
 - Refresh token-ների rotation (`refresh_tokens` աղյուսակ). գողացված token-ի կրկնակի օգտագործում → session-ը փակվում է։ Logout-ը սերվերում է փակում։
-- Passkey-ներ (`app/services/passkey_service.py`, `static/js/passkeys.js`)՝ մուտք առանց գաղտնաբառի և 2FA կոդի։
+- Passkey-ներ (`app/services/passkey_service.py`, `static/js/passkeys.js`)՝ մուտք առանց գաղտնաբառի և 2FA կոդի (հիմա անջատված է՝ `PASSKEYS_ENABLED=false`)։
 - Անվտանգության log՝ `data/logs/security.log` (`core/audit.py`)։ CI՝ `.github/workflows/security.yml`, `codeql.yml`, Dependabot։
 - Ստուգումներ. `.venv\Scripts\python.exe -m pip_audit -r requirements.txt` · `.venv\Scripts\python.exe -m bandit -r app core -ll` · թեստերը՝ `tests/test_security.py`։
 

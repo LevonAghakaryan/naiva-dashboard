@@ -44,6 +44,7 @@ def _settings(monkeypatch):
     monkeypatch.setattr(security, "BCRYPT_ROUNDS", 4)
     reset_limiters()
     monkeypatch.setattr(settings, "security_log_file", False)  # never write data/logs from tests
+    monkeypatch.setattr(settings, "passkeys_enabled", True)  # off on the site, the code stays tested
     monkeypatch.setattr(settings, "encryption_key", Fernet.generate_key().decode())
     monkeypatch.setattr(settings, "meta_app_id", "app-id-1")
     monkeypatch.setattr(settings, "meta_app_secret", "APP-SECRET-xyz")
