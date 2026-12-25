@@ -83,6 +83,12 @@ dialog.bt-dlg::backdrop { background: rgba(15, 23, 42, .45); }
 .dlg-body h3 { margin: 0; font-size: 17px; }
 .dlg-body p { margin: 0; color: var(--muted); }
 .dlg-acts { display: flex; justify-content: flex-end; gap: 8px; padding: 0 22px 20px; flex-wrap: wrap; }
+/* «Instagram-ը միացված չէ» */
+.bt-connect .dlg-x { position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; }
+.bt-connect .dlg-x svg { width: 18px; height: 18px; }
+.bt-connect .dlg-body { align-items: center; text-align: center; padding-top: 32px; }
+.bt-connect .dlg-acts { flex-wrap: nowrap; }
+.bt-connect .dlg-acts .btn { flex: 1; justify-content: center; }
 .btn-red { background: #DC2626; border-color: transparent; color: #fff; }
 .btn-red:hover { background: #B91C1C; border-color: transparent; }
 dialog.bt-media { width: min(720px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); }

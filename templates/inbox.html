@@ -9,7 +9,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="ib" id="ib" data-account="{{ 1 if account else 0 }}" data-ai="{{ 1 if ai_available else 0 }}">
+<div class="ib" id="ib" data-account="{{ 1 if account else 0 }}" data-ai="{{ 1 if ai_available else 0 }}" data-can-connect="{{ 1 if ig_configured else 0 }}">
   <header class="ib-head">
     <div class="ib-title">
       <h1>Նամակներ ու բոտեր</h1>
@@ -65,8 +65,9 @@
     </section>
   </section>
 
-  <section class="card bt-box" id="tab-bots" role="tabpanel" aria-labelledby="tab-btn-bots" hidden></section>
   {% endif %}
+
+  <section class="card bt-box" id="tab-bots" role="tabpanel" aria-labelledby="tab-btn-bots" hidden></section>
 
   <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Նկար">
     <button type="button" class="icon-btn lb-close" aria-label="Փակել">✕</button>
@@ -77,8 +78,8 @@
 {% endblock %}
 
 {% block scripts %}
-{% if account %}<script src="{{ asset('js/bots.js') }}"></script>
-<script src="{{ asset('js/chat-finance.js') }}"></script>
+<script src="{{ asset('js/bots.js') }}"></script>
+{% if account %}<script src="{{ asset('js/chat-finance.js') }}"></script>
 <script src="{{ asset('js/inbox.js') }}"></script>{% endif %}
 <script src="{{ asset('js/inbox-tabs.js') }}"></script>
 {% endblock %}

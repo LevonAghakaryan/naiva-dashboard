@@ -5,6 +5,7 @@ from fastapi import BackgroundTasks, Depends, HTTPException, Request
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import set_committed_value
 
 from app.auth_cookies import ACCESS_COOKIE, REFRESH_COOKIE
 from app.integrations import email_sender
@@ -152,8 +153,12 @@ def empty_ig_account(user: User) -> IgAccount:
     """Stands in for a user who hasn't connected Instagram: pages render with zeros, so they can
     see what's there. Never saved (id 0 matches no rows); the "demo_" prefix keeps every code path
     away from the Instagram API. Writes are refused by get_connected_ig_account."""
-    return IgAccount(id=0, user_id=user.id, ig_user_id=f"{EMPTY_PREFIX}{user.id}", username=user.username,
-                     access_token="", followers_count=0, media_count=0)
+    account = IgAccount(id=0, user_id=user.id, ig_user_id=f"{EMPTY_PREFIX}{user.id}", username=user.username,
+                        access_token="", followers_count=0, media_count=0)
+    # Services read account.user (the plan). A plain account.user = user would also add the stand-in to
+    # user.ig_accounts, and the next commit would save it.
+    set_committed_value(account, "user", user)
+    return account
 
 
 def get_current_ig_account(user: User = Depends(get_current_active_user),

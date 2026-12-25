@@ -112,6 +112,21 @@
     d.querySelector("[data-no]").onclick = () => d.close();
   }
 
+  // Without Instagram the page is only a preview: anything that creates an automation opens this instead.
+  const page = $("#ib").dataset;
+  function connectDlg() {
+    const d = dialog(`<button type="button" class="icon-btn dlg-x" data-no aria-label="Փակել">${svg("close")}</button>
+      <div class="dlg-body">
+        <span class="ib-empty-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/></svg></span>
+        <h3 id="ig-dlg-t">Instagram-ը միացված չէ</h3>
+        <p>Բոտ ստեղծելու համար նախ կցիր քո Instagram հաշիվը։</p></div>
+      <div class="dlg-acts"><button class="btn" type="button" data-no>Հետ</button>
+        ${page.canConnect === "1" ? '<a class="btn btn-primary" href="/auth/instagram/login" autofocus>Կցել Instagram</a>'
+        : '<button class="btn btn-primary" type="button" disabled>Կցել Instagram</button>'}</div>`, "bt-dlg bt-connect");
+    d.setAttribute("aria-labelledby", "ig-dlg-t");
+    d.querySelectorAll("[data-no]").forEach((b) => (b.onclick = () => d.close()));
+  }
+
   // ---------- shell ----------
   function shell() {
     box.innerHTML = `
@@ -204,6 +219,7 @@
   document.addEventListener("click", (e) => { if (!e.target.closest(".bt-menu, [aria-haspopup]")) closeMenus(); });
 
   async function createRule(trigger, template) {
+    if (page.account !== "1") return connectDlg();
     if (!(await canLeave())) return;
     try {
       const r = await api("/api/bots/rules", { method: "POST", body: { trigger_type: trigger, template: template || null } });

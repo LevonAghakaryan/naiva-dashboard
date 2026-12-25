@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 
 from app.dependencies import get_db, get_optional_user
 from app.main import app
-from app.models import User
+from app.models import IgAccount, User
 from scripts.seed import seed
 from tests.conftest import act_as
 
@@ -47,6 +47,7 @@ def test_reads_return_zeros(client):
     assert client.get("/api/analytics/page").status_code == 200
     assert client.get("/api/home/page").status_code == 200
     assert client.get("/api/bots/rules").json()["items"] == []
+    assert client.get("/api/bots/meta").json()["plan"] == "free"  # the «Բոտեր» tab opens
     assert client.get("/api/inbox/conversations").json()["items"] == []
     assert client.get("/api/competitors/page").status_code == 200
 
@@ -66,6 +67,19 @@ def test_finance_works_without_instagram(client):
         "type": "income", "amount": 1000, "date": date.today().isoformat(), "title": "Գովազդ"})
     assert r.status_code == 201, r.text
     assert client.get("/api/finance/page").status_code == 200
+
+
+def test_bots_tab_is_on_the_page(client):
+    html = client.get("/inbox?tab=bots").text
+    assert 'id="tab-bots"' in html and "js/bots.js" in html and "js/inbox-tabs.js" in html
+
+
+def test_stand_in_account_is_never_saved(client, db):
+    before = db.query(IgAccount).count()
+    for path in ("/api/bots/meta", "/api/home/page", "/api/finance/page"):  # finance commits (default categories)
+        assert client.get(path).status_code == 200
+    db.commit()
+    assert db.query(IgAccount).count() == before
 
 
 def test_live_api_is_closed(client):
